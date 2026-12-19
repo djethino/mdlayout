@@ -1,10 +1,10 @@
-// Les conventions de MarkdownRoxor dans markdown-it (l'aperçu de VS Code), contre le vrai markdown-it.
+// Les conventions de Markdownazol dans markdown-it (l'aperçu de VS Code), contre le vrai markdown-it.
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import MarkdownIt from 'markdown-it';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-// La bibliothèque : `packages/mdlayout/src` dans DecisionRoxor, `src/` à la racine du dépôt public (l'extension y est
+// La bibliothèque : `packages/mdlayout/src` dans le dépôt de l'application, `src/` à la racine du dépôt public (l'extension y est
 // dans `vscode/`).
 const library = ['../../mdlayout/src', '../../src'].map((dir) => new URL(`${dir}/adapters/markdown-it-plugin.js`, import.meta.url)).find((url) => existsSync(fileURLToPath(url)));
 const { markdownItMdLayout } = await import(library.href);
@@ -31,6 +31,15 @@ test('notes de bas de page : numérotées dans l’ordre des renvois, regroupée
   assert.ok(!html.includes('[^a]:'), html);
 });
 
+test('[[toc]]{depth:n} : la profondeur demandée, 3 sans rien dire', () => {
+  const text = '\n\n# Un\n\n## Deux\n\n#### Quatre\n\n###### Six\n';
+  const levels = (html) => [...html.matchAll(/class="toc-(\d)"/g)].map((found) => Number(found[1]));
+  assert.deepEqual(levels(reader().render(`[[toc]]${text}`)), [1, 2]);
+  assert.deepEqual(levels(reader().render(`[[toc]]{depth:4}${text}`)), [1, 2, 4]);
+  assert.deepEqual(levels(reader().render(`[[toc]]{depth:1}${text}`)), [1]);
+  assert.doesNotMatch(reader().render(`[[toc]]{depth:9}${text}`), /<nav class="toc">/);
+});
+
 test('[[toc]] : les titres 1 à 3, avec les ancres de VS Code (doublons compris)', () => {
   const html = reader().render('[[toc]]\n\n# Intro\n\n## Le `code` d’ici\n\n#### Trop bas\n\n# Intro\n');
   assert.match(html, /<nav class="toc"><ol><li class="toc-1"><a href="#intro">Intro<\/a><\/li><li class="toc-2"><a href="#le-code-dici">Le code d’ici<\/a><\/li><li class="toc-1"><a href="#intro-1">Intro<\/a><\/li><\/ol><\/nav>/);
@@ -42,7 +51,7 @@ test('[[toc]] : les titres 1 à 3, avec les ancres de VS Code (doublons compris)
 test('figures numérotées et renvois', () => {
   const html = reader().render('Voir @fig-carte puis @fig-plan, et @fig-rien.\n\n![La carte](carte.png){#fig-carte, width:half}\n\n![Le plan](plan.png){#fig:plan}\n\nUn courriel a@fig-carte.fr ne bouge pas.\n');
   assert.match(html, /Voir <a class="figure-ref" href="#fig-carte">Figure 1<\/a> puis <a class="figure-ref" href="#fig-plan">Figure 2<\/a>, et <span class="figure-ref missing">Figure \?<\/span>/);
-  assert.match(html, /<figure id="fig-carte" class="mdl-media[^"]*"[^>]*><img src="carte\.png"[^>]*\/><figcaption class="figcaption">Figure 1 — La carte<\/figcaption><\/figure>/);
+  assert.match(html, /<figure id="fig-carte" class="mdl-media[^"]*"[^>]*><img src="carte\.png"[^>]*\/><figcaption class="figcaption">Figure 1 - La carte<\/figcaption><\/figure>/);
   assert.match(html, /<figure id="fig-plan" /);
   assert.match(html, /a@fig-carte\.fr/);
 });
@@ -140,7 +149,7 @@ test('un fond sans thème : le texte prend le ton qu’il lui faut', () => {
   assert.match(md.render('---\nbackground: "#fbf7ee"\n---\n\nTexte\n'), /class="mdr-themed paper-only light"/);
 });
 
-test('le tableau d’en-tête de VS Code ne montre plus les réglages de MarkdownRoxor, seulement ce que l’auteur y a mis', () => {
+test('le tableau d’en-tête de VS Code ne montre plus les réglages de Markdownazol, seulement ce que l’auteur y a mis', () => {
   const frontMatter = (md) =>
     md.block.ruler.before('table', 'front_matter', (state, start, end, silent) => {
       if (start !== 0 || state.src.slice(0, 4) !== '---\n') return false;
@@ -179,7 +188,7 @@ test('aperçu Mermaid : le fichier enveloppé dans un bloc que rien du diagramme
 test('dans une colonne : la note, la figure et son renvoi d’avant gardent leur numéro, la liste des notes est unique', () => {
   const html = reader().render('Voir @fig-carte.\n\n::::canvas{responsive}\n:::a{half}\nUne note[^n] ici.\n:::\n:::b{half}\n![La carte](carte.svg){#fig-carte}\n:::\n::::\n\nEt une autre[^m].\n\n[^n]: Dans la colonne.\n[^m]: Dehors.\n');
   assert.match(html, /Voir <a class="figure-ref" href="#fig-carte">Figure 1<\/a>/);
-  assert.match(html, /<figure id="fig-carte" [^>]*>.*Figure 1 — La carte/s);
+  assert.match(html, /<figure id="fig-carte" [^>]*>.*Figure 1 - La carte/s);
   assert.match(html, /Une note<sup class="footnote-ref"><a href="#fn-n" id="fnref-n">\d<\/a><\/sup> ici/);
   assert.equal((html.match(/<section class="footnotes">/g) || []).length, 1);
   assert.match(html, /<li id="fn-n">Dans la colonne\./);
@@ -196,11 +205,36 @@ test('comme dans VS Code : lu avec un env, rendu avec un autre — notes, figure
     // Deux rendus des mêmes jetons (VS Code les garde en cache) : le même résultat.
     const html = md.renderer.render(tokens, md.options, { slugifier: `rendu ${pass}` });
     assert.match(html, /Voir <a class="figure-ref" href="#fig-carte">Figure 1<\/a>/, `rendu ${pass}`);
-    assert.match(html, /<figure id="fig-carte" [^>]*>.*Figure 1 — La carte/s, `rendu ${pass}`);
+    assert.match(html, /<figure id="fig-carte" [^>]*>.*Figure 1 - La carte/s, `rendu ${pass}`);
     assert.match(html, /Une note<sup class="footnote-ref"><a href="#fn-n" id="fnref-n">\d<\/a><\/sup> ici/, `rendu ${pass}`);
     assert.match(html, /autre<sup class="footnote-ref"><a href="#fn-m" id="fnref-m">\d<\/a><\/sup>/, `rendu ${pass}`);
     assert.equal((html.match(/<section class="footnotes">/g) || []).length, 1, `rendu ${pass}`);
     assert.match(html, /<li id="fn-n">Dans la colonne\./, `rendu ${pass}`);
     assert.match(html, /<li id="fn-m">Dehors\./, `rendu ${pass}`);
+  }
+});
+
+test('les titres des encadrés dans la langue de VS Code, comme Markdownazol les titre', () => {
+  const titled = (language) =>
+    new MarkdownIt().use(markdownItConventions, { language }).render('> [!WARNING]\n> Marche.\n').match(/callout-title">([^<]*)/)[1];
+  assert.equal(titled('fr'), 'Attention');
+  assert.equal(titled('pt-br'), 'Aviso');
+  assert.equal(titled('zh-cn'), '警告');
+  assert.equal(titled('de-CH'), 'Warnung');
+  assert.equal(titled('xx'), 'Warning');
+  assert.equal(titled(undefined), 'Warning');
+});
+
+// Les libellés sont ceux de l'application (`doc.callout.*`), quand ses sources sont à côté de ce paquet.
+const locales = fileURLToPath(new URL('../../../src/lib/locales/', import.meta.url));
+test('les titres des encadrés suivent les langues de Markdownazol', { skip: !existsSync(locales) && 'sources de l’application absentes' }, async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const { CALLOUT_LABELS } = await import('../src/callout-labels.js');
+  const files = readdirSync(locales).filter((file) => file.endsWith('.json'));
+  assert.equal(Object.keys(CALLOUT_LABELS).length, files.length);
+  for (const file of files) {
+    const texts = JSON.parse(readFileSync(locales + file, 'utf8'));
+    const expected = ['note', 'tip', 'important', 'warning', 'caution'].map((kind) => texts[`doc.callout.${kind}`]);
+    assert.deepEqual(CALLOUT_LABELS[file.slice(0, -5).toLowerCase()], expected, file);
   }
 });

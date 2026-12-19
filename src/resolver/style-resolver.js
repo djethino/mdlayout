@@ -7,6 +7,8 @@
 //
 // Zero dependencies.
 
+import { inkOn } from '../table/table.js';
+
 /** @typedef {import('../ast/types.js').HintMap} HintMap */
 
 /**
@@ -103,7 +105,7 @@ export function resolveStyles(hints) {
     if (LAYOUT_KEYS.has(key)) continue;
 
     const lk = key.toLowerCase();
-    // 🔴 Une valeur ne sort jamais de sa déclaration (DecisionRoxor, 2026-11-18 : Écume la posait telle quelle).
+    // 🔴 Une valeur ne sort jamais de sa déclaration (2026-11-18 : Écume la posait telle quelle).
     const sv = safeCssValue(typeof value === 'string' ? value : '');
 
     switch (lk) {
@@ -222,6 +224,14 @@ export function resolveStyles(hints) {
         console.warn(`[mdlayout:style-resolver] Unknown style hint: "${key}"`);
         break;
     }
+  }
+
+  // Un fond sans couleur de texte : le texte prend l'encre qui se lit dessus (un encadré pâle sous un thème sombre gardait
+  // le texte clair du thème, illisible ; vu dans l'aperçu de VS Code, 2026-12-19), comme une cellule de tableau.
+  const bg = typeof hints.bg === 'string' ? safeCssValue(hints.bg) : '';
+  if (bg && !('color' in hints)) {
+    const ink = inkOn(bg);
+    if (ink) props.push(`color:${ink}`);
   }
 
   return {

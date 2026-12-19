@@ -76,3 +76,9 @@ test('the mdlayout strip command reads standard input', () => {
   const out = execFileSync(process.execPath, [bin, 'strip'], { input: 'A [b]{color:red}\n', encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
   assert.equal(out, 'A b\n');
 });
+
+test('strip removes a table of contents line with its depth', () => {
+  const { markdown, removed } = stripLayout('# A\n\n[[toc]]{depth:5}\n\nText.\n');
+  assert.equal(markdown, '# A\n\n\nText.\n');
+  assert.equal(removed, 1);
+});

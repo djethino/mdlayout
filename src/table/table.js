@@ -15,6 +15,15 @@ const WIDTH = /^\d{1,3}(\.\d+)?(%|px)$/;
 
 const HEIGHT = /^\d{1,4}px$/;
 
+/** The text colour that reads on a `#rgb` / `#rrggbb` background (dark on a light one, light on a dark one); null otherwise. */
+export function inkOn(bg) {
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(bg)?.[1];
+  if (!hex) return null;
+  const full = hex.length === 3 ? [...hex].map((c) => c + c).join("") : hex;
+  const [r, g, b] = [0, 2, 4].map((at) => parseInt(full.slice(at, at + 2), 16));
+  return (r * 299 + g * 587 + b * 114) / 1000 >= 150 ? "#1f2328" : "#f5f5f7";
+}
+
 export const NO_STYLE = Object.freeze({ bg: null, color: null, align: null, valign: null, width: null, height: null });
 
 /**
@@ -27,7 +36,8 @@ export function cellHint(raw) {
   // `[text]{color:…}` styles a run of text, not the cell.
   if (!m || m[1].endsWith("]")) return null;
   const style = { ...NO_STYLE };
-  for (const part of m[2].split(",")) {
+  // Not at the commas of a colour: `bg:rgb(220,252,231)` is one value.
+  for (const part of m[2].split(/,(?![^()]*\))/)) {
     const at = part.indexOf(":");
     const key = part.slice(0, at).trim();
     const value = part.slice(at + 1).trim();
@@ -125,6 +135,12 @@ export function processTable(table) {
       const s = hint.style;
       if (s.bg) cell.style.background = s.bg;
       if (s.color) cell.style.color = s.color;
+      // A background with no text colour: the text takes the ink that reads on it (a pale cell on a dark page showed
+      // white on lavender). Only for #rgb / #rrggbb, the only form judged here.
+      else if (s.bg) {
+        const ink = inkOn(s.bg);
+        if (ink) cell.style.color = ink;
+      }
       if (s.align) cell.style.textAlign = s.align;
       if (s.valign) cell.style.verticalAlign = s.valign;
       if (s.width) cell.style.width = s.width;

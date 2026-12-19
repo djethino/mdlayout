@@ -1,28 +1,30 @@
-// The conventions of documents written with MarkdownRoxor, for a markdown-it host (VS Code's Markdown preview): what
-// MarkdownRoxor shows beyond CommonMark, GFM and mdlayout. Each one is the twin of the application's own reader; a
+// The conventions of documents written with Markdownazol, for a markdown-it host (VS Code's Markdown preview): what
+// Markdownazol shows beyond CommonMark, GFM and mdlayout. Each one is the twin of the application's own reader; a
 // change there is carried here.
 //   - callouts `> [!NOTE]` (TIP, IMPORTANT, WARNING, CAUTION) — GitHub's alerts;
 //   - task lists `- [ ]` / `- [x]` (boxes shown, not clickable);
 //   - footnotes `[^label]` and `[^label]: text`;
-//   - `[[toc]]` alone on a line: the table of contents (headings 1 to 3), linked to the preview's own anchors;
+//   - `[[toc]]` alone on a line: the table of contents (headings 1 to 3, or `[[toc]]{depth:5}` for another depth),
+//     linked to the preview's own anchors;
 //   - numbered figures `![Caption](image.png){#fig-name}` and references `@fig-name` (Quarto, pandoc-crossref);
 //   - numbered equations: `\label{name}` in a display formula, `\eqref{name}` / `\ref{name}` (LaTeX), written for KaTeX;
 //   - slide marks `---slide …---`: a thematic break;
 //   - the document theme (`theme:` and `background:` of the front matter): its colours and fonts.
 //
 // No script runs in the preview, nothing is fetched: everything is HTML made here, from escaped text and validated
-// values, with the static stylesheet `styles/markdownroxor.css`.
+// values, with the static stylesheet `styles/markdownazol.css`.
 //
 // 🔴 Living with other extensions (Markdown All in One adds task lists and GitHub alerts too, VS Code does not say in
 // which order plugins run): every rule here leaves alone what another plugin has already turned into something else,
 // and removes the marker it handles, so that a plugin running after it finds nothing to do. No box or alert twice.
 
-const CALLOUTS = { NOTE: 'Note', TIP: 'Tip', IMPORTANT: 'Important', WARNING: 'Warning', CAUTION: 'Caution' };
+import { calloutLabels } from './callout-labels.js';
+
 const CALLOUT = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*(?:\n|$)/i;
 const TASK = /^\[([ xX])\][  ]/;
 const FOOTNOTE_DEF = /^\[\^([^\]\s]+)\]:[ \t]?(.*)$/;
 const FOOTNOTE_REF = /^\[\^([^\]\s]+)\]/;
-const TOC = /^\[\[toc\]\][ \t]*$/i;
+const TOC = /^\[\[toc\]\](?:\{depth:\s*([1-6])\s*\})?[ \t]*$/i;
 const SLIDE = /^---slide.*---[ \t]*$/;
 const FIGURE_IN = /!\[[^\]]*\]\([^)]*\)\{([^}]*)\}/g;
 const FIGURE_LABEL = /^#fig[-:]([\p{L}\p{N}_-]+)$/u;
@@ -101,7 +103,7 @@ export function figureOf(hints) {
   return null;
 }
 
-/** A front matter without the settings MarkdownRoxor writes there (`format:`, `background:`, `theme:`, one line each,
+/** A front matter without the settings Markdownazol writes there (`format:`, `background:`, `theme:`, one line each,
  *  `src/lib/doc/settings.ts`): what is left is the author's. */
 export function withoutSettings(frontMatter) {
   return String(frontMatter ?? '')
@@ -110,7 +112,7 @@ export function withoutSettings(frontMatter) {
     .join('\n');
 }
 
-/** The document theme written in a front matter (MarkdownRoxor's `theme: { … }` line and `background:`), validated:
+/** The document theme written in a front matter (Markdownazol's `theme: { … }` line and `background:`), validated:
  *  colours are colours, fonts one of three families. `null` when there is neither. Twin of `doc-theme.ts`. */
 export function themeOf(frontMatter) {
   let theme = null;
@@ -137,12 +139,15 @@ export function themeOf(frontMatter) {
  * The markdown-it plugin. Use it after mdlayout's (`md.use(markdownItMdLayout).use(markdownItConventions)`): numbered
  * figures dress mdlayout's images.
  * @param {any} md
+ * @param {{ language?: string }} [options] - `language`: the interface's (VS Code's `env.language`), for the callout
+ *   titles, as Markdownazol titles them; English otherwise.
  */
-export function markdownItConventions(md) {
+export function markdownItConventions(md, options = {}) {
+  const calloutTitles = calloutLabels(options.language);
   const escape = md.utils.escapeHtml;
   /** This plugin's state for the document being read (kept in markdown-it's `env`). */
   // `nested` : inside a layout block's text (a column, a frame), rendered apart with the same `env` (mdlayout's adapter).
-  const own = (env) => (env.mdroxor ??= { footnotes: new Map(), order: [], figures: new Map(), equations: new Map(), nested: 0 });
+  const own = (env) => (env.mdconv ??= { footnotes: new Map(), order: [], figures: new Map(), equations: new Map(), nested: 0 });
 
   // ── Block rules ───────────────────────────────────────────────
   const lineOf = (state, line) => state.src.slice(state.bMarks[line] + state.tShift[line], state.eMarks[line]);
@@ -157,7 +162,7 @@ export function markdownItConventions(md) {
 
   function tocRule(state, startLine, _endLine, silent) {
     if (!notCode(state, startLine) || !TOC.test(lineOf(state, startLine))) return false;
-    if (!silent) Object.assign(state.push('mdr_toc', 'nav', 0), { map: [startLine, startLine + 1], block: true, meta: { entries: [] } });
+    if (!silent) Object.assign(state.push('mdr_toc', 'nav', 0), { map: [startLine, startLine + 1], block: true, meta: { entries: [], depth: Number(lineOf(state, startLine).match(TOC)[1] ?? 3) } });
     state.line = startLine + 1;
     return true;
   }
@@ -218,7 +223,7 @@ export function markdownItConventions(md) {
       open.attrSet('data-kind', kind);
       if (tokens[close]) tokens[close].tag = 'aside';
       inline.content = inline.content.slice(match[0].length);
-      const title = Object.assign(new state.Token('mdr_callout_title', 'p', 0), { block: true, meta: { label: CALLOUTS[kind] } });
+      const title = Object.assign(new state.Token('mdr_callout_title', 'p', 0), { block: true, meta: { label: calloutTitles[kind] } });
       // A first paragraph that held only the marker goes; the title takes its place.
       if (!inline.content.trim()) tokens.splice(i + 1, 3, title);
       else tokens.splice(i + 1, 0, title);
@@ -232,7 +237,7 @@ export function markdownItConventions(md) {
     // VS Code keeps the front matter's text in `meta.content` (its yamlPreamble.ts); another plugin may keep a string.
     const text = front && (typeof front.meta === 'string' ? front.meta : front.meta?.content);
     const found = front && themeOf(text);
-    // MarkdownRoxor's settings are not content: VS Code shows a front matter as a table by default
+    // Markdownazol's settings are not content: VS Code shows a front matter as a table by default
     // (`markdown.preview.frontMatter`), so they leave it once read; the reader's own keys (a title, an author) stay.
     if (front && typeof text === 'string') {
       const rest = withoutSettings(text);
@@ -303,8 +308,8 @@ export function markdownItConventions(md) {
     for (let i = 0; i < tokens.length - 1; i++) if (tokens[i].type === 'heading_open') headings.push({ open: tokens[i], text: plain(tokens[i + 1]), level: Number(tokens[i].tag.slice(1)) });
     const slugs = slugsOf(headings.map((heading) => heading.text));
     headings.forEach((heading, k) => heading.open.attrGet('id') || heading.open.attrSet('id', slugs[k]));
-    const entries = headings.map((heading, k) => ({ text: heading.text.trim(), level: heading.level, slug: slugs[k] })).filter((entry) => entry.level <= 3 && entry.text);
-    for (const token of tokens) if (token.type === 'mdr_toc') token.meta.entries = entries;
+    const entries = headings.map((heading, k) => ({ text: heading.text.trim(), level: heading.level, slug: slugs[k] })).filter((entry) => entry.text);
+    for (const token of tokens) if (token.type === 'mdr_toc') token.meta.entries = entries.filter((entry) => entry.level <= token.meta.depth);
   }
 
   // Figure references in the text, and references inside formulas of the text.
@@ -398,14 +403,14 @@ export function markdownItConventions(md) {
       vars.push(`--mdr-font:${FONTS[theme.font]}`, `--mdr-heading-font:${FONTS[theme.headings]}`);
     }
     vars.push(`--mdr-paper:${background ?? '#ffffff'}`);
-    // A background without a theme: the text takes the tone the paper needs (as MarkdownRoxor does).
+    // A background without a theme: the text takes the tone the paper needs (as Markdownazol does).
     const tone = theme ? '' : ` paper-only ${isLight(background) ? 'light' : 'dark'}`;
     return `<div class="mdr-themed${tone}" style="${escape(vars.join(';'))}">\n`;
   };
   rules.mdr_theme_close = () => '</div>\n';
   rules.mdr_data = (tokens, idx, _options, env) => {
     // The reading's notes, for this rendering (and for the text of layout blocks, read while rendering).
-    if (env && !env.mdroxor) env.mdroxor = tokens[idx].meta.data;
+    if (env && !env.mdconv) env.mdconv = tokens[idx].meta.data;
     return '';
   };
 
@@ -435,7 +440,7 @@ export function markdownItConventions(md) {
       const name = figureOf(hints);
       const number = name && own(env).figures.get(name);
       if (!number) return html;
-      const caption = `<figcaption class="figcaption">Figure ${number}${found.alt ? ` — ${escape(found.alt)}` : ''}</figcaption>`;
+      const caption = `<figcaption class="figcaption">Figure ${number}${found.alt ? ` - ${escape(found.alt)}` : ''}</figcaption>`;
       return html.replace(/^<figure /, `<figure id="fig-${escape(name)}" `).replace(/<\/figure>$/, `${caption}</figure>`);
     };
   }

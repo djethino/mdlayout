@@ -28,11 +28,12 @@ class Uri {
 }
 
 function fakeVscode(files) {
-  const seen = { providers: {}, commands: {}, executed: [], warnings: [], changes: [] };
+  const seen = { providers: {}, commands: {}, executed: [], warnings: [], changes: [], languages: [] };
   return {
     seen,
     api: {
       Uri,
+      env: { language: 'fr' },
       EventEmitter: class {
         constructor() {
           this.event = (listener) => (this.listener = listener);
@@ -45,7 +46,10 @@ function fakeVscode(files) {
       workspace: {
         registerTextDocumentContentProvider: (scheme, provider) => ((seen.providers[scheme] = provider), { dispose() {} }),
         onDidChangeTextDocument: (listener) => ((seen.onChange = listener), { dispose() {} }),
-        openTextDocument: async (uri) => ({ getText: () => files[uri.path] ?? '' }),
+        openTextDocument: async (uri) => ({ uri, getText: () => files[uri.path] ?? '' }),
+      },
+      languages: {
+        setTextDocumentLanguage: async (document, language) => void seen.languages.push([String(document.uri), language]),
       },
       commands: {
         registerCommand: (name, run) => ((seen.commands[name] = run), { dispose() {} }),
@@ -74,6 +78,8 @@ test("l'extension : ses greffons, et l'aperçu d'un fichier Mermaid par un docum
     const md = exported.extendMarkdownIt(new MarkdownIt());
     const html = md.render('> [!TIP]\n> Astuce.\n\n!video(https://vimeo.com/123)\n');
     assert.match(html, /callout tip/);
+    // Les titres des encadrés dans la langue de VS Code.
+    assert.match(html, /callout-title">Astuce</);
     assert.ok(!html.includes('<iframe') && html.includes('href="https://vimeo.com/123"'), html);
 
     // La commande, sur un fichier Mermaid : l'aperçu de VS Code ouvert sur le document virtuel, qui enveloppe le fichier.
@@ -81,7 +87,9 @@ test("l'extension : ses greffons, et l'aperçu d'un fichier Mermaid par un docum
     const [command, virtual] = seen.executed[0];
     assert.equal(command, 'markdown.showLockedPreviewToSide');
     assert.equal(virtual.scheme, 'mdlayout-mermaid');
-    assert.match(virtual.path, /flux\.mmd\.md$/);
+    // Le nom du fichier gardé (le titre de l'onglet), la langue posée à markdown.
+    assert.equal(virtual.path, '/projet/flux.mmd');
+    assert.deepEqual(seen.languages, [[String(virtual), 'markdown']]);
     assert.equal(await seen.providers['mdlayout-mermaid'].provideTextDocumentContent(virtual), '```mermaid\ngraph TD\n  A-->B\n```\n');
     // Le fichier change : la vue est prévenue.
     seen.onChange({ document: { uri: Uri.file('/projet/flux.mmd') } });
@@ -93,7 +101,7 @@ test("l'extension : ses greffons, et l'aperçu d'un fichier Mermaid par un docum
     assert.equal(seen.warnings.length, 1);
 
     // 🔴 Une adresse de ce schéma fabriquée ailleurs ne fait lire aucun autre fichier.
-    const forged = Uri.from({ scheme: 'mdlayout-mermaid', path: '/x.mmd.md', query: 'file:///projet/secret.txt' });
+    const forged = Uri.from({ scheme: 'mdlayout-mermaid', path: '/projet/secret.txt', query: 'file:///projet/secret.txt' });
     await assert.rejects(seen.providers['mdlayout-mermaid'].provideTextDocumentContent(forged), /not a Mermaid preview address/);
   } finally {
     Module._resolveFilename = resolve;

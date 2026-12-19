@@ -1,7 +1,7 @@
-# mdlayout — Markdown layout
+# mdlayout - Markdown layout
 
-Read documents written with mdlayout and MarkdownRoxor in VS Code's Markdown preview: page layouts, callouts, footnotes,
-task lists, a table of contents, numbered figures and equations, document themes — and preview standalone Mermaid files.
+Read documents written with mdlayout and Markdownazol in VS Code's Markdown preview: page layouts, callouts, footnotes,
+task lists, a table of contents, numbered figures and equations, document themes - and preview standalone Mermaid files.
 The files stay Markdown; other tools show them as text.
 
 ```markdown
@@ -28,15 +28,17 @@ Three plans, one price per month.[^vat]
   with layout hints; `!video(…)` and `!audio(…)` players; styled spans `[text]{color:…, bg:…, size:…, font:…}`; a
   paragraph or heading aligned with `{align:center}`; tables with merged cells (`>` and `^`) and cell styles
   (`{bg:…, color:…, align:…, width:…}`).
-- **Callouts** `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]` (GitHub's alerts).
+- **Callouts** `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]` (GitHub's alerts), titled in VS Code's display language
+  as Markdownazol titles them (`> [!WARNING]` reads "Attention" in French; English for a language Markdownazol does not
+  have).
 - **Footnotes** `[^label]`, gathered at the end, numbered in the order they are referred to.
 - **Task lists** `- [ ]` and `- [x]`.
-- **Table of contents**: `[[toc]]` alone on a line, built from the headings 1 to 3 and linked to them.
-- **Numbered figures**: `![Caption](image.png){#fig-name}` gets “Figure 1 — Caption”, and `@fig-name` in the text
+- **Table of contents**: `[[toc]]` alone on a line, built from the headings 1 to 3 and linked to them; `[[toc]]{depth:5}` asks for another depth (1 to 6).
+- **Numbered figures**: `![Caption](image.png){#fig-name}` gets “Figure 1 - Caption”, and `@fig-name` in the text
   becomes a link “Figure 1” (the convention of Quarto and pandoc-crossref).
 - **Numbered equations**: `\label{name}` in a display formula numbers it, `\eqref{name}` and `\ref{name}` refer to it
   (with VS Code's built-in math).
-- **Document themes**: the `theme:` and `background:` lines of the front matter (written by MarkdownRoxor) give the
+- **Document themes**: the `theme:` and `background:` lines of the front matter (written by Markdownazol) give the
   document its own colours, fonts and paper.
 - **Slide marks** `---slide …---` show as a break.
 
@@ -61,14 +63,14 @@ With the default level, *Strict*:
 
 - images and audio or video files over `https:` are loaded by the preview, as for any Markdown image;
 - frames are not allowed, so a YouTube, Vimeo or Dailymotion video shows as a link to its page (`▶ youtube.com`)
-  instead of a player — the link opens in your browser;
+  instead of a player - the link opens in your browser;
 - no script runs.
 
 Hint values are filtered: a hint can set a colour or a size, never a script or an outside address.
 
 The syntax is the one of the open-source library
-[`@asymptomatik/mdlayout`](https://www.npmjs.com/package/@asymptomatik/mdlayout), also used by MarkdownRoxor.
+[`@asymptomatik/mdlayout`](https://www.npmjs.com/package/@asymptomatik/mdlayout), also used by Markdownazol.
 
 ## Licence
 
-MIT — ASymptOmatik.
+MIT - ASymptOmatik.

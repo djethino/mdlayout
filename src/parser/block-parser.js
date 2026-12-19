@@ -36,7 +36,7 @@ export function parseBlock(lines, startIndex) {
 
   // Match opening: ::: followed by optional name and optional {hints}
   // Must be exactly 3 colons (not 4+)
-  const openRe = /^:::(?!:)(\w+)?(?:\{([^}]*)\})?\s*$/;
+  const openRe = /^:::(?!:)([\p{L}\p{N}_-]+)?(?:\{([^}]*)\})?\s*$/u;
   const match = openLine.match(openRe);
 
   if (!match) {
@@ -91,5 +91,5 @@ export function parseBlock(lines, startIndex) {
  * @returns {boolean}
  */
 export function isBlockOpening(line) {
-  return /^:::(?!:)(\w+)?(?:\{[^}]*\})?\s*$/.test(line);
+  return /^:::(?!:)([\p{L}\p{N}_-]+)?(?:\{[^}]*\})?\s*$/u.test(line);
 }

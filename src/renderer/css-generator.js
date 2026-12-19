@@ -146,6 +146,16 @@ export function generateBaseCSS() {
   /* No default styling; all comes from inline styles */
 }
 
+/* A layout block that could not be read: why, then its source (markdown-it plugin). */
+.mdl-error {
+  border: 1px solid #d97706;
+  border-radius: 4px;
+  padding: 0.5em 0.75em;
+  margin: 1em 0;
+}
+.mdl-error__why { margin: 0 0 0.5em; color: #92400e; font-weight: 600; }
+.mdl-error__source { margin: 0; white-space: pre-wrap; }
+
 /* ── Responsive breakpoints ─────────────────────────────────────── */
 @media (max-width: 768px) {
   .mdl-canvas--responsive {
@@ -154,6 +164,8 @@ export function generateBaseCSS() {
 
   .mdl-canvas--responsive > .mdl-block {
     grid-column: 1 / -1 !important;
+    /* One under the other: a row fixed by beside, right-of or overlay would put two blocks on the same cell. */
+    grid-row: auto !important;
   }
 }
 `;

@@ -1,6 +1,6 @@
-// mdlayout dans VS Code : un lecteur des documents écrits avec mdlayout et MarkdownRoxor, dans l'aperçu Markdown intégré.
+// mdlayout dans VS Code : un lecteur des documents écrits avec mdlayout et Markdownazol, dans l'aperçu Markdown intégré.
 // - La syntaxe de mise en page (le greffon du paquet `@asymptomatik/mdlayout`, copié ici à la construction,
-//   `scripts/build.mjs`) et les conventions de MarkdownRoxor (`src/conventions.js` : encadrés, notes, cases, `[[toc]]`,
+//   `scripts/build.mjs`) et les conventions de Markdownazol (`src/conventions.js` : encadrés, notes, cases, `[[toc]]`,
 //   figures et équations numérotées, thème de document), colorées dans l'éditeur par `syntaxes/`.
 // - L'aperçu d'un fichier Mermaid seul (`.mmd`, `.mermaid`) : un document Markdown virtuel qui l'enveloppe dans un bloc
 //   ```mermaid, ouvert dans l'aperçu de VS Code, dont le Mermaid intégré dessine le diagramme ; la vue suit le fichier.
@@ -11,10 +11,11 @@ const vscode = require('vscode');
 /** Le schéma des documents virtuels de l'aperçu Mermaid. */
 const SCHEME = 'mdlayout-mermaid';
 
-/** Le document virtuel d'un fichier Mermaid : son chemin suivi de `.md` (l'aperçu le lit comme du Markdown), le fichier
- *  d'origine dans la requête. */
+/** Le document virtuel d'un fichier Mermaid : son chemin, le fichier d'origine dans la requête. Sa langue est posée à
+ *  `markdown` à l'ouverture (l'aperçu ne lit que du Markdown) : l'onglet garde le nom du fichier (« [Preview] flux.mmd » ;
+ *  un chemin suivi de `.md` donnait « flux.mmd.md »). */
 function virtualOf(source) {
-  return vscode.Uri.from({ scheme: SCHEME, path: `${source.path}.md`, query: source.toString() });
+  return vscode.Uri.from({ scheme: SCHEME, path: source.path, query: source.toString() });
 }
 
 /** @param {vscode.ExtensionContext} context */
@@ -51,7 +52,9 @@ async function activate(context) {
       }
       // Un aperçu verrouillé : un aperçu ordinaire suit l'éditeur actif — le fichier .mmd lui-même, qu'il lisait alors
       // comme du Markdown, en texte brut (vu dans VS Code 1.147, 2026-11-26).
-      await vscode.commands.executeCommand('markdown.showLockedPreviewToSide', virtualOf(source));
+      const virtual = await vscode.workspace.openTextDocument(virtualOf(source));
+      await vscode.languages.setTextDocumentLanguage(virtual, 'markdown');
+      await vscode.commands.executeCommand('markdown.showLockedPreviewToSide', virtual.uri);
     }),
   );
 
@@ -59,7 +62,7 @@ async function activate(context) {
     /** @param {any} md - l'instance de markdown-it de l'aperçu */
     extendMarkdownIt(md) {
       // L'aperçu interdit tout cadre (sa politique de sécurité) : une vidéo en ligne y devient un lien vers sa page.
-      return md.use(markdownItMdLayout, { embeds: false }).use(markdownItConventions);
+      return md.use(markdownItMdLayout, { embeds: false }).use(markdownItConventions, { language: vscode.env.language });
     },
   };
 }

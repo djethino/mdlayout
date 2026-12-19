@@ -9,13 +9,13 @@
 //   - table cell styles (`| a {bg:#eee} |`) go;
 //   - `!video(url)` / `!audio(url)` become a link to their address;
 //   - slide marks (`---slide …---`) become a thematic break;
-//   - the `[[toc]]` line goes.
+//   - the `[[toc]]` line goes (with its depth, `[[toc]]{depth:5}`).
 // Code (fenced) is left untouched, and so is the front matter. Line endings
 // are kept as they are.
 
 const FENCE = /^\s{0,3}(```|~~~)/;
 const LAYOUT_FENCE = /^\s{0,3}:{3,}.*$/;
-const TOC = /^\s*\[\[toc\]\]\s*$/i;
+const TOC = /^\s*\[\[toc\]\](?:\{depth:\s*[1-6]\s*\})?\s*$/i;
 const SLIDE = /^\s*---slide.*---\s*$/;
 const MEDIA = /^\s*!(video|audio)\(([^()\s]+)\)(\{[^{}]*\})?\s*$/;
 const AFTER_LINK = /(?<=\))\{[^{}\n]*\}/g;

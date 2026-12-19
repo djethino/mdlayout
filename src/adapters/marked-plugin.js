@@ -2,7 +2,7 @@
 // Adapter for marked@15+ that integrates mdlayout as a marked extension.
 //
 // Usage:
-//   import { markedMdLayout } from '@ecume/mdlayout/marked';
+//   import { markedMdLayout } from '@asymptomatik/mdlayout/marked';
 //   import { marked } from 'marked';
 //   marked.use(markedMdLayout());
 //
@@ -37,7 +37,7 @@ import { renderToHTML } from '../renderer/html-renderer.js';
  *
  * @example
  *   import { marked } from 'marked';
- *   import { markedMdLayout } from '@ecume/mdlayout/marked';
+ *   import { markedMdLayout } from '@asymptomatik/mdlayout/marked';
  *
  *   marked.use(markedMdLayout());
  *   const html = marked.parse('::::canvas{responsive}\n:::hero{full}\n# Hello\n:::\n::::');
@@ -109,8 +109,9 @@ export function markedMdLayout(options = {}) {
           try {
             canvases = parseCanvas(raw);
           } catch (err) {
+            // Said in the page, not only in the console: the canvas is not drawn, the reader sees why and its text.
             console.error('[mdlayout:marked] Canvas parse error:', err.message);
-            return undefined;
+            return { type: 'mdlayout', raw, error: String(err.message || err) };
           }
 
           if (canvases.length === 0) return undefined;
@@ -123,6 +124,10 @@ export function markedMdLayout(options = {}) {
         },
 
         renderer(token) {
+          if (token.error) {
+            const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            return `<div class="mdl-error" role="note"><p class="mdl-error__why">${escape(token.error.replace(/^\[mdlayout:[^\]]*\]\s*/, ''))}</p><pre class="mdl-error__source">${escape(token.raw)}</pre></div>\n`;
+          }
           return renderToHTML(token.canvas, {
             includeLabels: options.includeLabels !== false,
             blockHeights: options.blockHeights,

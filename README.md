@@ -6,7 +6,8 @@ Spatial layout extension for Markdown. Position blocks, images, and styled conte
 
 **Zero dependencies** -- pure JavaScript, no DOM, no Node APIs.
 
-Currently **ESM-only**. CJS/UMD builds are planned for a future release.
+Published as ES modules, plus a ready-made `<script>` build (`dist/mdlayout.iife.js`, global `mdlayout`) for a
+page without a build step: [In a web page, without npm](#in-a-web-page-without-npm).
 
 > **Note on AST structure**: The spec calls for 4 separate AST files. The implementation uses a single `src/ast/types.js` with factory functions, which is simpler to maintain. This is a conscious deviation.
 
@@ -76,18 +77,99 @@ import MarkdownIt from 'markdown-it';
 import { markdownItMdLayout } from '@asymptomatik/mdlayout/markdown-it';
 
 const md = new MarkdownIt().use(markdownItMdLayout);
-const html = md.render('::::canvas{responsive}
+const html = md.render(`::::canvas{responsive}
 :::hero{full}
 # Hello
 :::
 ::::
-');
+`);
 ```
 
 It reads the whole syntax: canvas blocks, free pages (`::::page`), media, styled spans, paragraph alignment
-(`{align:center}`) and tables with merged cells and cell styles. `{ embeds: false }` turns an online video into a link
+(`{align:center}`) and tables with merged cells and cell styles. (The marked extension reads canvas blocks, media and
+styled spans only; `mdlayout(text)` alone renders the layout parts and leaves the rest of the Markdown as it is.)
+A layout block that cannot be read is not dropped: the page shows why, then its text (`.mdl-error`). `{ embeds: false }` turns an online video into a link
 where frames are not allowed. Add the stylesheets once to the page (`generateBaseCSS()` and `generatePageCSS()` from
-the main entry). In VS Code, the **mdlayout — Markdown layout** extension does all of it.
+the main entry). In VS Code, the **mdlayout - Markdown layout** extension does all of it.
+
+### With remark (Docusaurus, Astro, Gatsby, unified)
+
+```javascript
+import { unified } from 'unified';
+import remarkParse from 'remark-parse';
+import remarkGfm from 'remark-gfm';
+import remarkRehype from 'remark-rehype';
+import rehypeStringify from 'rehype-stringify';
+import { remarkMdLayout } from '@asymptomatik/mdlayout/remark';
+
+const html = String(await unified()
+  .use(remarkParse).use(remarkGfm).use(remarkMdLayout)
+  .use(remarkRehype).use(rehypeStringify)
+  .process(source));
+```
+
+It reads the whole syntax, like the markdown-it plugin (tables need remark-gfm). It adds no raw HTML to the tree: each
+layout element is an mdast node that tells remark-rehype which HTML element it becomes (`data.hName`), and the Markdown
+inside a block, a frame, a cell or a styled span is parsed by your own processor, with its plugins. With
+remark-directive (same `:::` syntax), `::::canvas` and `::::page` are still read as layout; other directives, such as
+admonitions, are left to their plugins. Options: `includeLabels`, `blockHeights`, `embeds`, as for markdown-it.
+
+- **Astro**: `markdown: { remarkPlugins: [remarkMdLayout] }` in `astro.config.mjs`.
+- **Docusaurus**: `beforeDefaultRemarkPlugins: [remarkMdLayout]` in the options of `docs` (and `blog`, `pages`), so that
+  it reads `::::canvas` before Docusaurus handles directives. Write the layout in `.md` files, with
+  `markdown: { format: 'detect' }`: in MDX, braces are JavaScript expressions, so `{two-thirds}` is not a hint there.
+- **Gatsby**: in the `plugins` option of `gatsby-plugin-mdx` or `gatsby-transformer-remark`, same rule for MDX.
+
+### In a web page, without npm
+
+The files of the package are plain ES modules without dependencies: a page imports them straight from a CDN. Pin the
+version. With markdown-it, which reads the whole syntax:
+
+```html
+<main id="page"></main>
+<script type="text/markdown" id="source">
+::::canvas{responsive}
+:::text{two-thirds}
+## Programme
+[Eight places only.]{color:#b91c1c, weight:bold}
+:::
+:::info{third, bg:#f1f5f9, pad:normal, radius:md}
+**Where**: 12 Potters’ Lane
+:::
+::::
+</script>
+<script src="https://cdn.jsdelivr.net/npm/markdown-it@14.3.3/dist/markdown-it.min.js"></script>
+<script type="module">
+  import { markdownItMdLayout } from 'https://cdn.jsdelivr.net/npm/@asymptomatik/mdlayout@0.1.4/src/adapters/markdown-it-plugin.js';
+  import { generateBaseCSS, generatePageCSS } from 'https://cdn.jsdelivr.net/npm/@asymptomatik/mdlayout@0.1.4/src/index.js';
+
+  const style = document.createElement('style');
+  style.textContent = generateBaseCSS() + generatePageCSS();
+  document.head.append(style);
+
+  const md = window.markdownit().use(markdownItMdLayout);
+  document.getElementById('page').innerHTML = md.render(document.getElementById('source').textContent);
+</script>
+```
+
+The same with classic scripts: `dist/mdlayout.iife.js` puts everything under the global `mdlayout` (the functions of
+the main entry, and `markdownItMdLayout`, `markedMdLayout`, `remarkMdLayout`):
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/markdown-it@14.3.3/dist/markdown-it.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@asymptomatik/mdlayout@0.1.4/dist/mdlayout.iife.js"></script>
+<script>
+  const style = document.createElement('style');
+  style.textContent = mdlayout.generateBaseCSS() + mdlayout.generatePageCSS();
+  document.head.append(style);
+
+  const md = markdownit().use(mdlayout.markdownItMdLayout);
+  document.getElementById('page').innerHTML = md.render(document.getElementById('source').textContent);
+</script>
+```
+
+The Markdown of a page written by its visitors goes through a sanitiser (DOMPurify, for example) before `innerHTML`: see
+[Security](#security).
 
 ## Syntax
 
@@ -122,19 +204,34 @@ Hints control layout, style, and positioning:
 | `quarter` | 3 | 25% |
 | `wide` | 9 | 75% |
 | `narrow` | 3 | 25% |
+| `small` | 4 | ~33.33% |
+| `large` | 9 | 75% |
+| `40%` (any percentage) | the nearest span (here 5) | - |
 
 Shortcuts: bare keywords expand automatically. `{half}` = `{width:half}`.
 
-#### Relations (responsive & fixed)
+Blocks written one after the other with their widths sit side by side while they fit in the twelve columns
+(`half` + `half`, `two-thirds` + `third`), then wrap. On a screen narrower than 768 px, they go one under the other.
 
-| Hint | Effect |
-|------|--------|
-| `beside blockName` | Place next to the referenced block |
-| `below blockName` | Place below the referenced block |
-| `above blockName` | Place above the referenced block |
-| `right-of blockName` | Same as `beside` |
-| `left-of blockName` | Place to the left of the referenced block |
-| `overlay blockName` | Overlay on top of the referenced block (same position, higher z-index) |
+A block name is made of letters (accents allowed), digits, `_` and `-`. Text written inside a canvas outside any block
+is shown as its own full-width block (and said in the console): it is most likely a forgotten `:::`.
+
+In a grid, `row`, `col` and `span` place a block on exact cells (`{row:2, col:7, span:6}`); `gap` (tight, normal, loose
+or a CSS length) sets the space between blocks on the canvas; `ratio:16:9` gives the canvas or a block its shape.
+
+#### Relations
+
+| Hint | Effect | Modes |
+|------|--------|-------|
+| `beside blockName` | To the right of the referenced block, in its row (the next row if it does not fit) | responsive, fixed |
+| `right-of blockName` | Same as `beside` | responsive, fixed |
+| `below blockName` | In the row under the referenced block | responsive, fixed |
+| `overlay blockName` | On the same cells as the referenced block, drawn over it | responsive, fixed |
+| `left-of blockName` | To the left of the referenced block | fixed only |
+| `above blockName` | Above the referenced block | fixed only |
+
+A `fixed` canvas places its blocks at exact positions and needs a `ratio` (`::::canvas{fixed, ratio:16:9}`): without
+it, it has no height. For a slide or a printed page, a free page (below) does more.
 
 For multi-word block references, use quoted values: `below:"blockA blockB"`.
 
@@ -153,6 +250,10 @@ For multi-word block references, use quoted values: `below:"blockA blockB"`.
 | `pad:loose` | `padding: 2rem` | tight/normal/loose or direct |
 | `align:center` | `text-align: center` | Text alignment |
 | `underline` | `text-decoration: underline` | Flag (no value) |
+| `valign:middle` | content at the top, middle or bottom of the block | top/middle/bottom |
+| `border:"2px solid #0f172a"` | `border: 2px solid #0f172a` | A value with spaces or commas goes in quotes |
+| `rotation:5deg` | `transform: rotate(5deg)` | Any CSS angle |
+| `z-index:front` | `z-index: 999` | front/back or a number |
 
 ### Pages (free layout: frames, shapes, layers)
 
@@ -179,7 +280,11 @@ or `WxH` with a unit such as `210x297mm`, `1280x720`), `landscape`, `margin`, `b
 Frame hints: `x`, `y`, `w`, `h` (units `px`, `mm`, `cm`, `in`, `pt`, or `%` of the page; a bare number is pixels),
 `rotate` (degrees), `z` (stacking order), `layer`, `group`, `hidden`, `locked`; `shape` (`rect`, `rounded`, `ellipse`,
 `triangle`, `diamond`, `pentagon`, `hexagon`, `star`, `arrow-right`, `chevron`, `bubble`, `line`, `arrow`, `polygon` with
-`points:x y x y …` in % of the frame), `fill` (colour, `gradient(a b angle)`, `none`), `stroke`, `stroke-width`,
+`points:x y x y …` in % of the frame; a `star` takes `sides`, its points, 3 to 24, 5 by default, and `inner`, the
+inner radius over the outer one, 0.1 to 0.95, 0.45 by default; an `arrow-right` takes `head`, the share of its length
+taken by the head, 0.1 to 0.9; an `arrow` with `both` has a head at each end; a `line` or an `arrow` may carry `from`
+and `to`, the frames it joins, kept for an editor that moves it with them - the drawing follows its own box),
+`fill` (colour, `gradient(a b angle)`, `none`), `stroke`, `stroke-width`,
 `dash` (`dashed`, `dotted`), `radius`, `opacity`, `shadow` (`sm`, `md`, `lg`); text: `size`, `weight`, `color`, `font`,
 `align`, `valign` (`top`, `middle`, `bottom`), `pad`, `leading`; image: `fit` (`cover`, `contain`).
 

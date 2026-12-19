@@ -45,7 +45,7 @@ test('le greffon markdown-it lit les pages libres, les tableaux fusionnés et st
   const table = md.render(
     ['| A | B | C |', '|:--|---|---|', '| 1 {bg:#dcfce7} | > | x |', '| 2 | 3 | ^ |', '| \> | 5 | 6 |'].join('\n'),
   );
-  assert.match(table, /<td style="text-align:left;background:#dcfce7" colspan="2">1<\/td>/);
+  assert.match(table, /<td style="text-align:left;background:#dcfce7;color:#1f2328" colspan="2">1<\/td>/);
   assert.match(table, /<td rowspan="2">x<\/td>/);
   assert.equal((table.match(/<td/g) || []).length, 7);
   assert.match(table, /<td style="text-align:left">&gt;<\/td>/);
@@ -56,4 +56,11 @@ test('le greffon markdown-it lit les pages libres, les tableaux fusionnés et st
   assert.match(md.render('# Titre {align:center}\n\nTexte. {align:right}\n'), /<h1 style="text-align:center">Titre<\/h1>\n<p style="text-align:right">Texte\.<\/p>/);
   // Un `::::` dans du code ne ferme pas une page.
   assert.match(md.render('::::page\n:::a{x:0, y:0, w:10, h:10}\n```\n::::\n```\n:::\n::::\n'), /class="mdl-page/);
+});
+
+test("un canevas illisible le dit dans la page, avec son texte", { skip: MarkdownIt ? false : 'markdown-it is not installed' }, () => {
+  const md = new MarkdownIt().use(markdownItMdLayout);
+  const html = md.render("::::canvas{responsive}\n:::a{half}\nNon fermé\n::::\n");
+  assert.ok(html.includes('class="mdl-error"'), html);
+  assert.ok(html.includes("never closed") && html.includes("Non fermé"), html);
 });

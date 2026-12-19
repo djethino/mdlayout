@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = dirname(dirname(fileURLToPath(import.meta.url)));
-// La bibliothèque : `packages/mdlayout/src` dans DecisionRoxor, `src/` à la racine du dépôt public (l'extension y est
+// La bibliothèque : `packages/mdlayout/src` dans le dépôt de l'application, `src/` à la racine du dépôt public (l'extension y est
 // dans `vscode/`, `scripts/mdlayout-public.mjs`).
 const source = [join(here, "..", "mdlayout", "src"), join(here, "..", "src")].find((dir) => existsSync(join(dir, "index.js")));
 if (!source) throw new Error("mdlayout: the library (src/index.js) was not found next to the extension");

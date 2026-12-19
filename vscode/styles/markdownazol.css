@@ -1,5 +1,5 @@
-/* The conventions of MarkdownRoxor documents in VS Code's Markdown preview (src/conventions.js). Colours that follow
-   VS Code's light or dark theme mix with `transparent`; the callout colours are MarkdownRoxor's. No script, nothing
+/* The conventions of Markdownazol documents in VS Code's Markdown preview (src/conventions.js). Colours that follow
+   VS Code's light or dark theme mix with `transparent`; the callout colours are Markdownazol's. No script, nothing
    fetched. */
 
 /* ── Callouts ─────────────────────────────────────────────────── */
@@ -40,6 +40,9 @@ nav.toc {
 nav.toc ol { margin: 0; padding: 0; list-style: none; }
 nav.toc .toc-2 { margin-inline-start: 1em; }
 nav.toc .toc-3 { margin-inline-start: 2em; }
+nav.toc .toc-4 { margin-inline-start: 3em; }
+nav.toc .toc-5 { margin-inline-start: 4em; }
+nav.toc .toc-6 { margin-inline-start: 5em; }
 
 /* ── Footnotes ────────────────────────────────────────────────── */
 sup.footnote-ref a { text-decoration: none; }

@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <!-- mdlayout : une page mise en page — un bandeau de titre, une colonne de texte sur deux tiers, une image sur un tiers,
-       et une forme posée librement qui déborde (la page libre). Le carreau et les couleurs des applications Roxor ;
-       rendue en icon.png (256 px ; le Marketplace exige un PNG) : depuis DecisionRoxor,
+       et une forme posée librement qui déborde (la page libre). Le carreau et les couleurs des applications d'ASymptOmatik ;
+       rendue en icon.png (256 px ; le Marketplace exige un PNG) : depuis le dépôt de l'application,
        node_modules/.bin/tauri icon packages/vscode-mdlayout/icon.svg -o <dossier> -p 256, puis copier 256x256.png. -->
   <rect x="32" y="32" width="448" height="448" rx="104" fill="#14161c"/>
   <rect x="88" y="92" width="336" height="328" rx="30" fill="#232834" stroke="#e8ecf4" stroke-width="14"/>

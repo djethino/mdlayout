@@ -64,6 +64,16 @@ La portée est donnée par $\eqref{portee}$.
 
 ---slide---
 
+```mermaid
+flowchart LR
+  A[Appel reçu] --> B{Urgence ?}
+  B -->|oui| C[Transférer au dentiste]
+  B -->|non| D[Proposer un rendez-vous]
+  D --> E((Fin))
+```
+
 Fin du manuel.
 
 [^histoire]: Construit après le naufrage de 1899.
+
+

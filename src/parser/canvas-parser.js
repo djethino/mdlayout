@@ -81,13 +81,21 @@ export function parseCanvas(text) {
         continue;
       }
 
-      // Non-block content inside canvas: warn and preserve in raw.
-      // Text between :::block::: markers inside a canvas has no semantic
-      // meaning — it is likely a formatting mistake by the author.
+      // Text between blocks inside a canvas: most likely a formatting mistake by the author. It was dropped (said only
+      // in the console), so the reader lost text without seeing why; it now stays visible, as an unnamed full-width
+      // block where it was written, and the console still says it.
       if (innerLine.trim()) {
         console.warn(
-          `[mdlayout:canvas-parser] Line ${j + 1}: non-block content inside canvas ignored: "${innerLine.trim()}"`
+          `[mdlayout:canvas-parser] Line ${j + 1}: text outside a block inside a canvas, shown as its own block: "${innerLine.trim()}"`
         );
+        const stray = [];
+        while (j < lines.length && !/^::::\s*$/.test(lines[j]) && !/^::::canvas/.test(lines[j]) && !isBlockOpening(lines[j])) {
+          stray.push(lines[j]);
+          rawLines.push(lines[j]);
+          j++;
+        }
+        children.push({ type: 'block', name: null, hints: {}, body: stray.join('\n').trim() });
+        continue;
       }
       rawLines.push(innerLine);
       j++;

@@ -27,7 +27,7 @@ import { parseInlineStyled } from '../parser/inline-parser.js';
 import { renderToHTML } from '../renderer/html-renderer.js';
 import { parsePages } from '../page/page.js';
 import { renderPage } from '../page/render.js';
-import { cellHint, markOf, spansOf } from '../table/table.js';
+import { cellHint, inkOn, markOf, spansOf } from '../table/table.js';
 
 const CANVAS_OPEN = /^::::canvas(\{[^}]*\})?/;
 const PAGE_OPEN = /^::::page(?:\{[^\n]*\})?[ \t]*$/;
@@ -78,8 +78,15 @@ export function markdownItMdLayout(md, options = {}) {
       try {
         meta = read(state.getLines(startLine, close + 1, 0, false));
       } catch (err) {
+        // Said in the page, not only in the console: the layout is not drawn, the reader sees why and the text itself.
         console.error(`[mdlayout:markdown-it] ${type} parse error:`, err && err.message);
-        return false;
+        if (silent) return true;
+        const token = state.push('mdlayout_error', 'div', 0);
+        token.block = true;
+        token.map = [startLine, close + 1];
+        token.meta = { message: String((err && err.message) || err), raw: state.getLines(startLine, close + 1, 0, false) };
+        state.line = close + 1;
+        return true;
       }
       if (!meta) return false;
       const token = state.push(type, 'div', 0);
@@ -176,6 +183,8 @@ export function markdownItMdLayout(md, options = {}) {
         const open = tokens[cell.open];
         if (s.bg) addStyle(open, `background:${s.bg}`);
         if (s.color) addStyle(open, `color:${s.color}`);
+        // A background with no text colour: the ink that reads on it (a pale cell under a dark theme), as processTables.
+        else if (s.bg && inkOn(s.bg)) addStyle(open, `color:${inkOn(s.bg)}`);
         if (s.align) addStyle(open, `text-align:${s.align}`);
         if (s.valign) addStyle(open, `vertical-align:${s.valign}`);
         if (s.width) addStyle(open, `width:${s.width}`);
@@ -214,6 +223,11 @@ export function markdownItMdLayout(md, options = {}) {
   md.renderer.rules.mdlayout_canvas = (tokens, idx, _options, env) =>
     renderToHTML(tokens[idx].meta.canvas, { includeLabels, embeds, blockHeights: options.blockHeights, renderMarkdown: (text) => md.render(text, env) });
   md.renderer.rules.mdlayout_page = (tokens, idx, _options, env) => renderPage(tokens[idx].meta.page, { renderMarkdown: (text) => md.render(text, env) });
+  md.renderer.rules.mdlayout_error = (tokens, idx) => {
+    const { message, raw } = tokens[idx].meta;
+    const escape = md.utils.escapeHtml;
+    return `<div class="mdl-error" role="note"><p class="mdl-error__why">${escape(message.replace(/^\[mdlayout:[^\]]*\]\s*/, ''))}</p><pre class="mdl-error__source">${escape(raw)}</pre></div>\n`;
+  };
   md.renderer.rules.mdlayout_media = (tokens, idx) => renderToHTML(tokens[idx].meta.media, { includeLabels, embeds });
   md.renderer.rules.mdlayout_styled = (tokens, idx, _options, env) => renderToHTML(tokens[idx].meta.node, { renderMarkdown: (text) => md.renderInline(text, env) });
 }

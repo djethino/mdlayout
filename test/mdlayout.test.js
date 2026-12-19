@@ -49,3 +49,44 @@ test('a video page becomes a link where frames are not allowed (embeds: false)',
   // A video file stays a player: nothing to frame.
   assert.match(renderToHTML(parseMedia('!video(film.mp4)'), { embeds: false }), /<video src="film\.mp4"/);
 });
+
+test("beside place le bloc à droite de sa référence ; à côté d'un bloc full, il passe à la ligne", () => {
+  const grid = (text) => Object.fromEntries([...mdlayout(text).matchAll(/data-block-name="(\w+)"[^>]*?style="[^"]*?(grid-row:\d+;)?grid-column:([^"]+)"/g)].map((m) => [m[1], `${m[2] ?? ""}${m[3]}`]));
+  assert.deepEqual(grid("::::canvas{responsive}\n:::programme{two-thirds}\nP\n:::\n:::infos{beside programme, third}\nI\n:::\n::::"), {
+    programme: "grid-row:1;1 / span 8",
+    infos: "grid-row:1;9 / span 4",
+  });
+  assert.deepEqual(grid("::::canvas{responsive}\n:::hero{full}\nH\n:::\n:::side{beside hero, third}\nS\n:::\n::::"), {
+    hero: "auto / span 12",
+    side: "auto / span 4",
+  });
+});
+
+test("une largeur en pourcentage d'un bloc de grille est sa part de colonnes, pas un style de plus", () => {
+  const html = mdlayout("::::canvas{responsive}\n:::a{width:40%}\nGauche\n:::\n:::b{width:60%}\nDroite\n:::\n::::\n");
+  assert.ok(html.includes("span 5") && html.includes("span 7"), html);
+  assert.ok(!/style="[^"]*width:/.test(html), html);
+});
+
+test("overlay pose le bloc sur sa référence, dans les mêmes cases", () => {
+  const html = mdlayout("::::canvas{responsive}\n:::photo{half}\nImage\n:::\n:::legende{overlay photo}\nTexte\n:::\n::::\n");
+  const cells = [...html.matchAll(/style="(grid-row:\d+;grid-column:\d+ \/ span \d+)"/g)].map((m) => m[1]);
+  assert.equal(cells.length, 2, html);
+  assert.equal(cells[0], cells[1], html);
+});
+
+test("un texte hors d'un bloc dans un canevas reste visible ; un nom de bloc peut avoir un tiret ou un accent", () => {
+  const html = mdlayout("::::canvas{responsive}\n:::bloc-gauche{half}\nA\n:::\nperdu ?\n:::élan{half}\nB\n:::\n::::\n");
+  assert.ok(html.includes("perdu ?"), html);
+  assert.ok(html.includes('data-block-name="bloc-gauche"') && html.includes('data-block-name="élan"'), html);
+});
+
+test("un fond sans couleur de texte donne au texte l'encre qui se lit dessus (thème sombre compris)", () => {
+  const pale = mdlayout('::::canvas{responsive}\n:::infos{third, bg:#f1f5f9}\nTexte\n:::\n::::\n');
+  assert.match(pale, /background-color:#f1f5f9;[^"]*color:#1f2328/);
+  const dark = mdlayout('[mot]{bg:#1e293b}');
+  assert.match(dark, /color:#f5f5f7/);
+  // Une couleur donnée reste celle-là ; un fond qui n'est pas un #hex ne devine rien.
+  assert.ok(!/#1f2328/.test(mdlayout('[mot]{bg:#fde68a, color:#b91c1c}')));
+  assert.ok(!/color:#/.test(mdlayout('[mot]{bg:yellow}').replace(/background-color:yellow/, '')));
+});

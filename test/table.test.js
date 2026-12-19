@@ -47,3 +47,10 @@ test("le style d'une cellule se lit et s'écrit ; un style douteux reste du text
   assert.equal(markOf(" > "), ">");
   assert.equal(markOf("\\>"), null);
 });
+
+test("une couleur rgb() d'une cellule se lit entière", () => {
+  const read = cellHint("Prêt {bg:rgb(220,252,231), color:rgba(0, 0, 0, 0.8)}");
+  assert.ok(read, "lu");
+  assert.equal(read.style.bg, "rgb(220,252,231)");
+  assert.equal(read.style.color, "rgba(0, 0, 0, 0.8)");
+});

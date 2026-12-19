@@ -129,8 +129,12 @@ function _renderBlockInCanvas(block, blockName, idx, layout, mode, options) {
   const { classes, style, dataAttrs } = resolveHints(block.hints);
   const allClasses = ['mdl-block', ...classes];
 
+  // In a grid, the width of a block is its column span (`percentToGridSpan`): an inline `width:NN%` on top of it
+  // shrank the block to NN % of its own columns (`{width:40%}` came out at about 17 % of the canvas). The fixed mode
+  // sets its own `width` below, which wins anyway.
+  const own = layout ? style.split(';').filter((part) => part && !/^\s*width\s*:/.test(part)).join(';') : style;
   const styleParts = [];
-  if (style) styleParts.push(style);
+  if (own) styleParts.push(own);
 
   // Apply solved layout
   if (layout && mode === 'fixed') {

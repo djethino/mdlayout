@@ -1,4 +1,4 @@
-// ── @ecume/mdlayout — Public API ──────────────────────────────────────
+// ── @asymptomatik/mdlayout — Public API ──────────────────────────────────────
 // Spatial layout extension for Markdown.
 // Zero dependencies, pure JS, no DOM.
 //
@@ -7,7 +7,7 @@
 //   const html = mdlayout('::::canvas{responsive}\n:::hero{full}\n# Hello\n:::\n::::');
 //
 // Usage (with marked):
-//   import { markedMdLayout } from '@ecume/mdlayout/marked';
+//   import { markedMdLayout } from '@asymptomatik/mdlayout/marked';
 //   marked.use(markedMdLayout());
 
 // ── Internal imports for the mdlayout() convenience function ──────────
@@ -68,7 +68,7 @@ export { generateCSS, generateBaseCSS } from './renderer/css-generator.js';
  * @returns {string} HTML string with mdlayout elements rendered
  *
  * @example
- *   import { mdlayout } from '@ecume/mdlayout';
+ *   import { mdlayout } from '@asymptomatik/mdlayout';
  *
  *   const html = mdlayout(`
  *     ::::canvas{responsive}

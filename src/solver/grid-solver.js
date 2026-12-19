@@ -70,7 +70,13 @@ export function solveGrid(canvas) {
       const refResult = result.get(refName);
       const refRow = rowOf.get(refName) ?? autoRow;
       const refSpan = refResult ? refResult.gridSpan : 12;
-      const refCol = refResult ? refResult.gridColumn : 'auto';
+      // Over its reference for real: the same cells. A reference placed automatically (column `auto`) let the grid put
+      // the overlay in the next free cells, beside it instead of on it; both now get the reference's row and column.
+      if (refResult) {
+        if (refResult.gridRow === null) refResult.gridRow = refRow;
+        if (refResult.gridColumn === 'auto') refResult.gridColumn = 1;
+      }
+      const refCol = refResult ? refResult.gridColumn : 1;
 
       result.set(name, { gridRow: refRow, gridColumn: refCol, gridSpan: refSpan });
       rowOf.set(name, refRow);
@@ -89,6 +95,26 @@ export function solveGrid(canvas) {
         ? parseInt(hints.span, 10)
         : percentToGridSpan(widthPct);
 
+      // À droite de sa référence, pour de bon : une rangée fixée sans colonne passait AVANT les blocs placés
+      // d'office (la grille place d'abord ce qui a une rangée), et `beside` se retrouvait à gauche (vu par le site,
+      // 2026-12-03). La référence prend sa rangée et sa colonne, le bloc la colonne qui suit — s'il tient dans les
+      // douze. Sinon (à côté d'un bloc `full`), il passe à la rangée suivante, placé d'office : une rangée fixée trop
+      // pleine ferait déborder la grille.
+      const ref = result.get(allRightRefs[0]);
+      const refStart = ref && ref.gridColumn !== 'auto' ? ref.gridColumn : 1;
+      if (ref && refStart + ref.gridSpan + gridSpan - 1 <= 12) {
+        if (ref.gridRow === null) ref.gridRow = refRow;
+        ref.gridColumn = refStart;
+        result.set(name, { gridRow: refRow, gridColumn: refStart + ref.gridSpan, gridSpan });
+        rowOf.set(name, refRow);
+        continue;
+      }
+      if (ref) {
+        result.set(name, { gridRow: null, gridColumn: 'auto', gridSpan });
+        rowOf.set(name, autoRow);
+        autoRow++;
+        continue;
+      }
       result.set(name, { gridRow: refRow, gridColumn: 'auto', gridSpan });
       rowOf.set(name, refRow);
       continue;
