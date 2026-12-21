@@ -92,6 +92,19 @@ export function safeCssValue(value) {
   return v;
 }
 
+// The family each font falls back to (Markdownazol's list): a font missing on the reader's system gives a near one, not
+// the browser's default serif.
+const FONT_FAMILY = { georgia: 'serif', 'times new roman': 'serif', arial: 'sans-serif', verdana: 'sans-serif', 'trebuchet ms': 'sans-serif', 'courier new': 'monospace' };
+const GENERIC = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-serif', 'ui-sans-serif', 'ui-monospace', 'ui-rounded']);
+
+/** `font:Times New Roman` → `'Times New Roman', serif`; a list written whole (with commas) or a generic family stays. */
+function fontFamily(value) {
+  if (value.includes(',') || GENERIC.has(value.toLowerCase())) return value;
+  if (!/^[\w -]+$/u.test(value)) return value;
+  const name = /\s/.test(value) ? `'${value}'` : value;
+  return `${name}, ${FONT_FAMILY[value.toLowerCase()] ?? 'sans-serif'}`;
+}
+
 export function resolveStyles(hints) {
   if (!hints || typeof hints !== 'object') return { style: '', classes: [] };
 
@@ -118,7 +131,7 @@ export function resolveStyles(hints) {
         break;
 
       case 'font':
-        props.push(`font-family:${sv}`);
+        if (sv) props.push(`font-family:${fontFamily(sv)}`);
         break;
 
       case 'size': {

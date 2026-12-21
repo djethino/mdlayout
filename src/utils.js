@@ -18,3 +18,13 @@ export function parseRefs(value) {
   if (!value || value === true) return [];
   return value.toString().split(/\s+/).filter(Boolean);
 }
+
+/**
+ * Escape HTML entities (minimal, no DOM), for text and attribute values in double quotes: the one escape of every module.
+ * @param {string} str
+ * @returns {string}
+ */
+export function escapeHtml(str) {
+  if (!str) return '';
+  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}

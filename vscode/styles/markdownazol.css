@@ -1,9 +1,9 @@
-/* The conventions of Markdownazol documents in VS Code's Markdown preview (src/conventions.js). Colours that follow
+/* The conventions of Markdownazol documents in VS Code's Markdown preview (src/conventions.js). Colors that follow
    VS Code's light or dark theme mix with `transparent`; the callout colours are Markdownazol's. No script, nothing
    fetched. */
 
 /* ── Callouts ─────────────────────────────────────────────────── */
-aside.callout {
+:is(aside, details).callout {
   --mdr-callout: #3b82f6;
   margin: 1em 0;
   padding: 10px 14px;
@@ -11,12 +11,13 @@ aside.callout {
   border-inline-start: 4px solid var(--mdr-callout);
   background: color-mix(in srgb, var(--mdr-callout) 9%, transparent);
 }
-aside.callout.tip { --mdr-callout: #22c55e; }
-aside.callout.important { --mdr-callout: #8b5cf6; }
-aside.callout.warning { --mdr-callout: #eab308; }
-aside.callout.caution { --mdr-callout: #ef4444; }
-aside.callout > :last-child { margin-bottom: 0; }
-aside.callout .callout-title {
+:is(aside, details).callout.tip { --mdr-callout: #22c55e; }
+:is(aside, details).callout.important { --mdr-callout: #8b5cf6; }
+:is(aside, details).callout.warning { --mdr-callout: #eab308; }
+:is(aside, details).callout.caution { --mdr-callout: #ef4444; }
+:is(aside, details).callout > :last-child,
+details.callout .callout-body > :last-child { margin-bottom: 0; }
+:is(aside, details).callout .callout-title {
   margin: 0 0 4px;
   color: var(--mdr-callout);
   font-size: 0.85em;
@@ -24,6 +25,18 @@ aside.callout .callout-title {
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
+
+/* A folded callout (Obsidian's `-` and `+`): its title opens it. */
+details.callout > summary.callout-title { cursor: pointer; }
+details.callout[open] > summary.callout-title { margin-bottom: 4px; }
+
+/* ── Highlight (==text==): a highlighter's yellow, the text dark to read on a dark page too ── */
+mark { background: #fde68a; color: #1f2937; }
+
+/* ── Definition lists: the term in bold, its definitions indented under it ── */
+dl.deflist { margin: 0.75em 0; }
+dl.deflist dt { font-weight: 600; margin-top: 0.5em; }
+dl.deflist dd { margin: 0.15em 0 0 1.5em; }
 
 /* ── Task lists ───────────────────────────────────────────────── */
 li.task { list-style: none; }
@@ -64,8 +77,32 @@ a.figure-ref { text-decoration: none; }
 /* ── Slide marks ──────────────────────────────────────────────── */
 hr.mdr-slide { border: 0; border-top: 2px dashed color-mix(in srgb, currentColor 30%, transparent); margin: 2em 0; }
 
+/* ── Slides (format: slides …): each at its ratio, its text in proportion to its width, as the Present mode
+   (a 1280 px frame, 72 px by 96 px of margin, 30 px text). A slide with more than its frame grows. ── */
+section.mdr-slide-frame {
+  container-type: inline-size;
+  box-sizing: border-box;
+  margin: 1.5em 0;
+  padding: 5.625cqw 7.5cqw;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+  overflow-wrap: anywhere;
+}
+section.mdr-slide-frame > * { font-size: 2.34cqw; line-height: 1.4; }
+section.mdr-slide-frame > h1 { font-size: 5.15cqw; }
+section.mdr-slide-frame > h2 { font-size: 3.75cqw; }
+section.mdr-slide-frame > :first-child { margin-top: 0; }
+/* On a chosen background the text is light, whatever the theme (as Present). */
+section.mdr-slide-frame.tinted, section.mdr-slide-frame.tinted :is(h1, h2, h3, h4, h5, h6, a) { color: #fff; }
+/* A slide made of a free page (::::page): the page fills it. */
+section.mdr-slide-frame:has(> .mdl-page:only-child) { padding: 0; }
+
+/* ── Paper (format: a4, letter): the sheet's width ── */
+.mdr-paper { max-width: var(--mdr-page-width); margin-inline: auto; box-sizing: border-box; }
+
 /* ── Document theme (front matter `theme:` / `background:`) ───── */
-/* The document's own page: its paper, its colours and fonts, whatever VS Code's theme is. */
+/* The document's own page: its paper, its colors and fonts, whatever VS Code's theme is. */
 .mdr-themed {
   margin: 0 -12px;
   padding: 24px 28px;
@@ -80,6 +117,9 @@ hr.mdr-slide { border: 0; border-top: 2px dashed color-mix(in srgb, currentColor
   border-color: color-mix(in srgb, var(--mdr-text, currentColor) 20%, transparent);
 }
 .mdr-themed a { color: var(--mdr-link, #4f46e5); }
+/* The theme's accent: checkboxes and footnote references, as in Markdownazol. */
+.mdr-themed .task-box { accent-color: var(--mdr-accent, auto); }
+.mdr-themed sup.footnote-ref a { color: var(--mdr-accent, inherit); }
 .mdr-themed :is(code, pre, th) { background: var(--mdr-surface, rgba(0, 0, 0, 0.05)); color: inherit; }
 .mdr-themed pre code { background: none; }
 .mdr-themed blockquote { border-inline-start-color: var(--mdr-accent, currentColor); color: inherit; }

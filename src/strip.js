@@ -8,13 +8,16 @@
 //   - a paragraph's alignment (`… {align:center}`) goes;
 //   - table cell styles (`| a {bg:#eee} |`) go;
 //   - `!video(url)` / `!audio(url)` become a link to their address;
-//   - slide marks (`---slide …---`) become a thematic break;
+//   - slide marks (`---slide …---`) become a thematic break (`***`: a `---` under a paragraph would make it a heading);
 //   - the `[[toc]]` line goes (with its depth, `[[toc]]{depth:5}`).
-// Code (fenced) is left untouched, and so is the front matter. Line endings
-// are kept as they are.
+// Code (fenced, and inline between backticks) is left untouched, and so is the front matter. A `:::` line outside a
+// canvas or a page (a Docusaurus admonition, a Pandoc div) is not mdlayout's: it stays. Line endings are kept as they are.
 
 const FENCE = /^\s{0,3}(```|~~~)/;
-const LAYOUT_FENCE = /^\s{0,3}:{3,}.*$/;
+const OPEN = /^\s{0,3}:{4,}\s*(canvas|page)\b.*$/;
+const CLOSE = /^\s{0,3}:{4,}\s*$/;
+const INNER = /^\s{0,3}:{3}(?!:).*$/;
+const CODE_SPAN = /(`+)[\s\S]*?(?<!`)\1(?!`)/g;
 const TOC = /^\s*\[\[toc\]\](?:\{depth:\s*[1-6]\s*\})?\s*$/i;
 const SLIDE = /^\s*---slide.*---\s*$/;
 const MEDIA = /^\s*!(video|audio)\(([^()\s]+)\)(\{[^{}]*\})?\s*$/;
@@ -34,6 +37,7 @@ export function stripLayout(markdown) {
   const out = [];
   let fenced = false;
   let removed = 0;
+  let layout = 0; // the canvases and pages open around this line
   // The front matter (`---` … `---` on the first lines) stays as it is.
   let front = lines[0] !== undefined && lines[0].replace(/^﻿/, '').trim() === '---';
   for (const [index, line] of lines.entries()) {
@@ -53,12 +57,22 @@ export function stripLayout(markdown) {
       out.push(line);
       continue;
     }
-    if (LAYOUT_FENCE.test(text) || TOC.test(text)) {
+    if (OPEN.test(text)) {
+      layout++;
+      removed++;
+      continue;
+    }
+    if (layout > 0 && (CLOSE.test(text) || INNER.test(text))) {
+      if (CLOSE.test(text)) layout--;
+      removed++;
+      continue;
+    }
+    if (TOC.test(text)) {
       removed++;
       continue;
     }
     if (SLIDE.test(text)) {
-      out.push(`---${cr}`);
+      out.push(`***${cr}`);
       removed++;
       continue;
     }
@@ -68,10 +82,21 @@ export function stripLayout(markdown) {
       removed++;
       continue;
     }
-    let cleaned = text.replace(AFTER_LINK, '').replace(CELL_STYLE, '').replace(STYLED, '$1');
+    let cleaned = outsideCode(text, (part) => part.replace(AFTER_LINK, '').replace(CELL_STYLE, '').replace(STYLED, '$1'));
     if (!cleaned.trimStart().startsWith('|')) cleaned = cleaned.replace(ALIGN, '');
     if (cleaned !== text) removed++;
     out.push(cleaned + cr);
   }
   return { markdown: out.join('\n'), removed };
+}
+
+/** `change` applied to the text between the code spans of a line, the spans themselves left as they are. */
+function outsideCode(text, change) {
+  let result = '';
+  let at = 0;
+  for (const span of text.matchAll(CODE_SPAN)) {
+    result += change(text.slice(at, span.index)) + span[0];
+    at = span.index + span[0].length;
+  }
+  return result + change(text.slice(at));
 }

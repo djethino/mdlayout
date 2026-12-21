@@ -10,13 +10,13 @@ const library = ['../../mdlayout/src', '../../src'].map((dir) => new URL(`${dir}
 const { markdownItMdLayout } = await import(library.href);
 import { markdownItConventions, slugsOf, themeOf, withoutSettings } from '../src/conventions.js';
 
-const reader = () => new MarkdownIt().use(markdownItMdLayout, { embeds: false }).use(markdownItConventions);
+const reader = (language) => new MarkdownIt().use(markdownItMdLayout, { embeds: false }).use(markdownItConventions, { language });
 
 test('encadrés, cases de tâches, filet de diapositive', () => {
-  const html = reader().render('> [!NOTE]\n> Lisez ceci.\n\n> [!warning]\n> Attention à la marche.\n\n> [!TIP] Sur la même ligne : une citation, comme sur GitHub.\n\n> Une citation.\n\n- [ ] à faire\n- [x] fait\n\n---slide bg:#000---\n');
+  const html = reader().render('> [!NOTE]\n> Lisez ceci.\n\n> [!warning]\n> Attention à la marche.\n\n> [!TIP] Sur la même ligne : un titre, comme Obsidian et Markdownazol.\n\n> Une citation.\n\n- [ ] à faire\n- [x] fait\n\n---slide bg:#000---\n');
   assert.match(html, /<aside class="callout note" data-kind="NOTE">\n<p class="callout-title">Note<\/p>\n<p>Lisez ceci\.<\/p>\n<\/aside>/);
   assert.match(html, /<aside class="callout warning" data-kind="WARNING">\n<p class="callout-title">Warning<\/p>\n<p>Attention à la marche\.<\/p>/);
-  assert.match(html, /<blockquote>\n<p>\[!TIP\] Sur la même ligne/);
+  assert.match(html, /<aside class="callout tip" data-kind="TIP">\n<p class="callout-title">Sur la même ligne : un titre, comme Obsidian et Markdownazol\.<\/p>\n<\/aside>/);
   assert.match(html, /<blockquote>\n<p>Une citation\.<\/p>/);
   assert.match(html, /<li class="task"><input class="task-box" type="checkbox" disabled> à faire<\/li>/);
   assert.match(html, /<li class="task done"><input class="task-box" type="checkbox" disabled checked> fait<\/li>/);
@@ -26,8 +26,11 @@ test('encadrés, cases de tâches, filet de diapositive', () => {
 test('notes de bas de page : numérotées dans l’ordre des renvois, regroupées à la fin', () => {
   const html = reader().render('Un[^b] et deux[^a] et encore[^b].\n\n[^a]: La note *a*.\n[^b]: La note b,\n  sur deux lignes.\n\nUn [^inconnu] reste du texte.\n');
   assert.match(html, /Un<sup class="footnote-ref"><a href="#fn-b" id="fnref-b">1<\/a><\/sup> et deux<sup class="footnote-ref"><a href="#fn-a" id="fnref-a">2<\/a><\/sup>/);
-  assert.match(html, /<section class="footnotes"><ol>\n<li id="fn-b">La note b, sur deux lignes\. <a class="footnote-back" href="#fnref-b">↩<\/a><\/li>\n<li id="fn-a">La note <em>a<\/em>\./);
+  assert.match(html, /<section class="footnotes"><ol>\n<li id="fn-b">La note b,\ssur deux lignes\. <a class="footnote-back" href="#fnref-b">↩<\/a><\/li>\n<li id="fn-a">La note <em>a<\/em>\./);
   assert.match(html, /Un \[\^inconnu\] reste du texte/);
+  // Cité deux fois : chaque renvoi a sa propre ancre, le retour mène au premier.
+  assert.match(html, /encore<sup class="footnote-ref"><a href="#fn-b" id="fnref-b-2">1<\/a><\/sup>/);
+  assert.equal((html.match(/id="fnref-b"/g) || []).length, 1);
   assert.ok(!html.includes('[^a]:'), html);
 });
 
@@ -57,7 +60,7 @@ test('figures numérotées et renvois', () => {
 });
 
 test('équations numérotées : \\label, \\eqref, \\ref, \\tag gardé', () => {
-  // Le greffon KaTeX de VS Code produit des jetons math_block et math_inline : ce greffon d'essai fait de même.
+  // Le plugin KaTeX de VS Code produit des jetons math_block et math_inline : ce plugin d'essai fait de même.
   const fakeMath = (md) => {
     md.block.ruler.before('paragraph', 'math_block', (state, start, end, silent) => {
       const first = state.src.slice(state.bMarks[start] + state.tShift[start], state.eMarks[start]);
@@ -93,7 +96,7 @@ test('thème de document : lu du front matter, validé ; rien sans thème', () =
     background: '#fbf7ee',
   });
   assert.equal(themeOf('format: a4'), null);
-  // Le front matter tel que le garde l'aperçu de VS Code (un jeton front_matter) : ce greffon d'essai le pose.
+  // Le front matter tel que le garde l'aperçu de VS Code (un jeton front_matter) : ce plugin d'essai le pose.
   const frontMatter = (md) =>
     md.block.ruler.before('table', 'front_matter', (state, start, end, silent) => {
       if (start !== 0 || state.src.slice(0, 4) !== '---\n') return false;
@@ -113,7 +116,7 @@ test('thème de document : lu du front matter, validé ; rien sans thème', () =
 });
 
 test('cohabitation avec Markdown All in One : ni case ni encadré en double, dans un ordre comme dans l’autre', async () => {
-  // Les greffons qu'utilise Markdown All in One pour son aperçu (dépendances de développement de ces essais seulement).
+  // Les plugins qu'utilise Markdown All in One pour son aperçu (dépendances de développement de ces essais seulement).
   const taskLists = (await import('markdown-it-task-lists')).default;
   const alerts = (await import('markdown-it-github-alerts')).default;
   const source = '> [!NOTE]\n> Lisez ceci.\n\n- [ ] à faire\n- [x] fait\n';
@@ -227,14 +230,54 @@ test('les titres des encadrés dans la langue de VS Code, comme Markdownazol les
 
 // Les libellés sont ceux de l'application (`doc.callout.*`), quand ses sources sont à côté de ce paquet.
 const locales = fileURLToPath(new URL('../../../src/lib/locales/', import.meta.url));
-test('les titres des encadrés suivent les langues de Markdownazol', { skip: !existsSync(locales) && 'sources de l’application absentes' }, async () => {
+test('les titres des encadrés et le mot « Figure » suivent les langues de Markdownazol', { skip: !existsSync(locales) && 'sources de l’application absentes' }, async () => {
   const { readdirSync, readFileSync } = await import('node:fs');
-  const { CALLOUT_LABELS } = await import('../src/callout-labels.js');
+  const { KINDS, LABELS } = await import('../src/callout-labels.js');
   const files = readdirSync(locales).filter((file) => file.endsWith('.json'));
-  assert.equal(Object.keys(CALLOUT_LABELS).length, files.length);
+  assert.equal(Object.keys(LABELS).length, files.length);
   for (const file of files) {
     const texts = JSON.parse(readFileSync(locales + file, 'utf8'));
-    const expected = ['note', 'tip', 'important', 'warning', 'caution'].map((kind) => texts[`doc.callout.${kind}`]);
-    assert.deepEqual(CALLOUT_LABELS[file.slice(0, -5).toLowerCase()], expected, file);
+    const expected = { kinds: KINDS.map((kind) => texts[`doc.callout.${kind.toLowerCase()}`]), figure: texts['doc.figure'] };
+    assert.deepEqual(LABELS[file.slice(0, -5).toLowerCase()], expected, file);
   }
+});
+
+test('encadrés d’Obsidian : treize sortes et leurs autres noms, un titre en texte, un repli en <details>', () => {
+  const md = reader();
+  // Une sorte d’Obsidian prend la couleur la plus proche de GitHub ; son nom est gardé tel qu’écrit.
+  const faq = md.render('> [!faq]- Pourquoi **ceci** ?\n> Parce que.\n');
+  assert.match(faq, /^<details class="callout important" data-kind="FAQ">\n<summary class="callout-title">Pourquoi ceci \?<\/summary>\n<div class="callout-body">\n<p>Parce que\.<\/p>\n<\/div>\n<\/details>/);
+  assert.match(md.render('> [!tip]+ Ouvert\n> Texte.\n'), /<details class="callout tip" data-kind="TIP" open>\n<summary class="callout-title">Ouvert<\/summary>/);
+  // Sans titre : le nom de la sorte, celui de la sorte canonique pour un autre nom.
+  assert.match(md.render('> [!tldr]\n> Bref.\n'), /<aside class="callout note" data-kind="TLDR">\n<p class="callout-title">Abstract<\/p>/);
+  assert.match(md.render('> [!bug]\n> x\n'), /<aside class="callout caution" data-kind="BUG">\n<p class="callout-title">Bug<\/p>/);
+  assert.match(reader('fr').render('> [!todo]\n> x\n'), /<p class="callout-title">À faire<\/p>/);
+  // Un nom qu’aucun des deux ne connaît reste une citation, sa marque comprise.
+  assert.match(md.render('> [!inconnu] x\n'), /<blockquote>\n<p>\[!inconnu\] x<\/p>/);
+  // Un titre ne devient pas du code : il est échappé.
+  assert.ok(!md.render('> [!note] <img src=x onerror=alert(1)>\n> y\n').includes('<img'));
+  // Imbriqués : chacun le sien.
+  const nested = md.render('> [!note]\n> > [!warning]- Dedans\n> > Texte\n');
+  assert.match(nested, /<aside class="callout note"[\s\S]*<details class="callout warning"[\s\S]*<\/details>\n<\/aside>/);
+});
+
+test('une note de plusieurs paragraphes reste entière, en blocs, et ce qui suit n’y entre pas', () => {
+  const html = reader().render('Voir[^long].\n\n[^long]: Premier paragraphe.\n\n    Deuxième, avec `du code`.\n\n    - une liste\n\nLe texte reprend.\n');
+  assert.match(html, /<li id="fn-long"><p>Premier paragraphe\.<\/p>\n<p>Deuxième, avec <code>du code<\/code>\.<\/p>\n<ul>\n<li>une liste<\/li>\n<\/ul> <a class="footnote-back"/);
+  assert.match(html, /<p>Le texte reprend\.<\/p>\n<section class="footnotes">/);
+  // Une seule liste de notes, même avec une note faite de blocs.
+  assert.equal((html.match(/<section class="footnotes">/g) || []).length, 1);
+});
+
+test('un titre au texte stylé (mdlayout) garde ses mots dans son ancre et dans la table des matières', () => {
+  const html = reader().render('[[toc]]\n\n## Le [plan **rouge**]{color:red} du jour\n');
+  assert.match(html, /<h2 id="le-plan-rouge-du-jour">/);
+  assert.match(html, /<a href="#le-plan-rouge-du-jour">Le plan rouge du jour<\/a>/);
+});
+
+test('une note appelée d’abord dans une colonne garde le numéro 1', () => {
+  const html = reader().render('::::canvas{responsive}\n:::a{half}\nDans la colonne[^col].\n:::\n::::\n\nAprès[^apres] et encore[^col].\n\n[^col]: Celle de la colonne.\n[^apres]: Celle d’après.\n');
+  assert.match(html, /colonne<sup class="footnote-ref"><a href="#fn-col" id="fnref-col">1<\/a>/);
+  assert.match(html, /Après<sup class="footnote-ref"><a href="#fn-apres" id="fnref-apres">2<\/a>/);
+  assert.match(html, /<li id="fn-col">Celle de la colonne\.[\s\S]*<li id="fn-apres">/);
 });

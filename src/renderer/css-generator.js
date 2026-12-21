@@ -118,12 +118,8 @@ export function generateBaseCSS() {
   display: inline-block;
 }
 
-.mdl-media img,
-.mdl-media video,
-.mdl-media audio {
-  max-width: 100%;
-  display: block;
-}
+/* Among other text: on the line, its middle on the text's. */
+.mdl-media--inline { vertical-align: middle; }
 
 /* A media outside a grid takes its width from the same keywords. */
 .mdl-media.mdl--full       { width: 100%; }
@@ -137,9 +133,9 @@ export function generateBaseCSS() {
 .mdl-media.mdl--narrow     { width: 25%; }
 .mdl-media img,
 .mdl-media video,
-.mdl-media iframe          { width: 100%; height: auto; border-radius: inherit; }
+.mdl-media iframe,
+.mdl-media audio           { display: block; width: 100%; max-width: 100%; height: auto; border-radius: inherit; }
 .mdl-media iframe          { aspect-ratio: 16 / 9; border: 0; }
-.mdl-media audio           { width: 100%; }
 
 /* ── Inline styled ──────────────────────────────────────────────── */
 .mdl-styled {

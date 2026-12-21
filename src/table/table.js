@@ -9,13 +9,13 @@
 // The core is pure (no DOM): `cellHint`, `hintOf`, `markOf`, `spansOf`, `marksOf`. `processTable(table)` applies it to a
 // <table> already rendered by any Markdown renderer (marked, markdown-it, remark…), in a browser.
 
-/** A colour safe to put in a style: `#rgb`, `#rrggbb(aa)`, a name, `rgb(…)`/`rgba(…)` of numbers. */
+/** A color safe to put in a style: `#rgb`, `#rrggbb(aa)`, a name, `rgb(…)`/`rgba(…)` of numbers. */
 export const COLOR = /^(#[0-9a-f]{3,8}|[a-z]{3,20}|rgba?\(\s*[0-9.]+%?\s*(,\s*[0-9.]+%?\s*){2,3}\))$/i;
 const WIDTH = /^\d{1,3}(\.\d+)?(%|px)$/;
 
 const HEIGHT = /^\d{1,4}px$/;
 
-/** The text colour that reads on a `#rgb` / `#rrggbb` background (dark on a light one, light on a dark one); null otherwise. */
+/** The text color that reads on a `#rgb` / `#rrggbb` background (dark on a light one, light on a dark one); null otherwise. */
 export function inkOn(bg) {
   const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(bg)?.[1];
   if (!hex) return null;
@@ -36,7 +36,7 @@ export function cellHint(raw) {
   // `[text]{color:…}` styles a run of text, not the cell.
   if (!m || m[1].endsWith("]")) return null;
   const style = { ...NO_STYLE };
-  // Not at the commas of a colour: `bg:rgb(220,252,231)` is one value.
+  // Not at the commas of a color: `bg:rgb(220,252,231)` is one value.
   for (const part of m[2].split(/,(?![^()]*\))/)) {
     const at = part.indexOf(":");
     const key = part.slice(0, at).trim();
@@ -135,7 +135,7 @@ export function processTable(table) {
       const s = hint.style;
       if (s.bg) cell.style.background = s.bg;
       if (s.color) cell.style.color = s.color;
-      // A background with no text colour: the text takes the ink that reads on it (a pale cell on a dark page showed
+      // A background with no text color: the text takes the ink that reads on it (a pale cell on a dark page showed
       // white on lavender). Only for #rgb / #rrggbb, the only form judged here.
       else if (s.bg) {
         const ink = inkOn(s.bg);

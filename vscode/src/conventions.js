@@ -1,7 +1,8 @@
 // The conventions of documents written with Markdownazol, for a markdown-it host (VS Code's Markdown preview): what
 // Markdownazol shows beyond CommonMark, GFM and mdlayout. Each one is the twin of the application's own reader; a
 // change there is carried here.
-//   - callouts `> [!NOTE]` (TIP, IMPORTANT, WARNING, CAUTION) — GitHub's alerts;
+//   - callouts: GitHub's `> [!NOTE]` (TIP, IMPORTANT, WARNING, CAUTION), and Obsidian's kinds, titles and folds
+//     (`callouts.js`);
 //   - task lists `- [ ]` / `- [x]` (boxes shown, not clickable);
 //   - footnotes `[^label]` and `[^label]: text`;
 //   - `[[toc]]` alone on a line: the table of contents (headings 1 to 3, or `[[toc]]{depth:5}` for another depth),
@@ -9,7 +10,7 @@
 //   - numbered figures `![Caption](image.png){#fig-name}` and references `@fig-name` (Quarto, pandoc-crossref);
 //   - numbered equations: `\label{name}` in a display formula, `\eqref{name}` / `\ref{name}` (LaTeX), written for KaTeX;
 //   - slide marks `---slide …---`: a thematic break;
-//   - the document theme (`theme:` and `background:` of the front matter): its colours and fonts.
+//   - the document theme (`theme:` and `background:` of the front matter): its colors and fonts.
 //
 // No script runs in the preview, nothing is fetched: everything is HTML made here, from escaped text and validated
 // values, with the static stylesheet `styles/markdownazol.css`.
@@ -18,14 +19,15 @@
 // which order plugins run): every rule here leaves alone what another plugin has already turned into something else,
 // and removes the marker it handles, so that a plugin running after it finds nothing to do. No box or alert twice.
 
-import { calloutLabels } from './callout-labels.js';
+import { labelsFor } from './callout-labels.js';
+import { markdownItCallouts } from './callouts.js';
+import { markdownItExtras } from './extras.js';
+import { formatOf, frameSlides, SLIDE_LINE } from './frames.js';
 
-const CALLOUT = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*(?:\n|$)/i;
 const TASK = /^\[([ xX])\][  ]/;
 const FOOTNOTE_DEF = /^\[\^([^\]\s]+)\]:[ \t]?(.*)$/;
 const FOOTNOTE_REF = /^\[\^([^\]\s]+)\]/;
 const TOC = /^\[\[toc\]\](?:\{depth:\s*([1-6])\s*\})?[ \t]*$/i;
-const SLIDE = /^---slide.*---[ \t]*$/;
 const FIGURE_IN = /!\[[^\]]*\]\([^)]*\)\{([^}]*)\}/g;
 const FIGURE_LABEL = /^#fig[-:]([\p{L}\p{N}_-]+)$/u;
 const FIGURE_REF = /(?<![\p{L}\p{N}@/.])@fig[-:]([\p{L}\p{N}_]+(?:-[\p{L}\p{N}_]+)*)/gu;
@@ -39,7 +41,7 @@ const FONTS = {
 };
 const THEME_COLOURS = ['text', 'heading', 'link', 'accent', 'surface'];
 
-/** Whether a `#rgb` / `#rrggbb` colour is light (its relative luminance above the middle). */
+/** Whether a `#rgb` / `#rrggbb` color is light (its relative luminance above the middle). */
 function isLight(colour) {
   const hex = colour.slice(1);
   const full = hex.length === 3 ? [...hex].map((c) => c + c).join('') : hex;
@@ -113,7 +115,7 @@ export function withoutSettings(frontMatter) {
 }
 
 /** The document theme written in a front matter (Markdownazol's `theme: { … }` line and `background:`), validated:
- *  colours are colours, fonts one of three families. `null` when there is neither. Twin of `doc-theme.ts`. */
+ *  colors are colors, fonts one of three families. `null` when there is neither. Twin of `doc-theme.ts`. */
 export function themeOf(frontMatter) {
   let theme = null;
   let background = null;
@@ -143,7 +145,9 @@ export function themeOf(frontMatter) {
  *   titles, as Markdownazol titles them; English otherwise.
  */
 export function markdownItConventions(md, options = {}) {
-  const calloutTitles = calloutLabels(options.language);
+  const words = labelsFor(options.language);
+  md.use(markdownItCallouts, { titles: words.callouts });
+  md.use(markdownItExtras);
   const escape = md.utils.escapeHtml;
   /** This plugin's state for the document being read (kept in markdown-it's `env`). */
   // `nested` : inside a layout block's text (a column, a frame), rendered apart with the same `env` (mdlayout's adapter).
@@ -154,8 +158,9 @@ export function markdownItConventions(md, options = {}) {
   const notCode = (state, line) => state.sCount[line] - state.blkIndent < 4;
 
   function slideRule(state, startLine, _endLine, silent) {
-    if (!notCode(state, startLine) || !SLIDE.test(lineOf(state, startLine))) return false;
-    if (!silent) Object.assign(state.push('mdr_slide', 'hr', 0), { map: [startLine, startLine + 1], block: true });
+    const marker = notCode(state, startLine) && lineOf(state, startLine).match(SLIDE_LINE);
+    if (!marker) return false;
+    if (!silent) Object.assign(state.push('mdr_slide', 'hr', 0), { map: [startLine, startLine + 1], block: true, meta: { attributes: marker[1] ?? '' } });
     state.line = startLine + 1;
     return true;
   }
@@ -167,8 +172,8 @@ export function markdownItConventions(md, options = {}) {
     return true;
   }
 
-  // A definition and the indented lines that continue it. Before `reference`: `[^1]: text` would otherwise be read as
-  // a link reference and vanish.
+  // A definition and the indented lines that continue it, blank lines between its paragraphs included (as GitHub and
+  // Markdownazol read them). Before `reference`: `[^1]: text` would otherwise be read as a link reference and vanish.
   function footnoteDefRule(state, startLine, endLine, silent) {
     if (!notCode(state, startLine)) return false;
     const match = lineOf(state, startLine).match(FOOTNOTE_DEF);
@@ -176,9 +181,16 @@ export function markdownItConventions(md, options = {}) {
     if (silent) return true;
     const lines = [match[2]];
     let line = startLine + 1;
-    while (line < endLine && state.sCount[line] - state.blkIndent >= 2 && lineOf(state, line).trim()) lines.push(lineOf(state, line).trim()), line++;
+    for (let next = line; next < endLine; next++) {
+      const text = state.src.slice(state.bMarks[next], state.eMarks[next]);
+      if (!text.trim()) continue;
+      if (state.sCount[next] - state.blkIndent < 2) break;
+      while (line < next) lines.push(''), line++;
+      lines.push(text.replace(/^(?: {1,4}|\t)/, ''));
+      line = next + 1;
+    }
     const store = own(state.env).footnotes;
-    if (!store.has(match[1])) store.set(match[1], lines.join(' '));
+    if (!store.has(match[1])) store.set(match[1], lines.join('\n'));
     Object.assign(state.push('mdr_footnote_def', '', 0), { map: [startLine, line], block: true, hidden: true });
     state.line = line;
     return true;
@@ -199,44 +211,27 @@ export function markdownItConventions(md, options = {}) {
   }
 
   // ── Core rules, before the inline phase ───────────────────────
-  // Callouts: a blockquote whose first line is `[!NOTE]`. One already turned into an alert by another plugin is no
-  // longer a blockquote; once ours, the marker is gone and another plugin sees a plain quote.
-  function calloutRule(state) {
-    // `renderInline` (a footnote's text) runs the core rules again: not for it.
-    if (state.inlineMode) return;
-    const tokens = state.tokens;
-    for (let i = 0; i < tokens.length - 2; i++) {
-      if (tokens[i].type !== 'blockquote_open' || tokens[i + 1].type !== 'paragraph_open' || tokens[i + 2].type !== 'inline') continue;
-      const inline = tokens[i + 2];
-      const match = inline.content.match(CALLOUT);
-      if (!match) continue;
-      const kind = match[1].toUpperCase();
-      const open = tokens[i];
-      let depth = 0;
-      let close = i;
-      for (; close < tokens.length; close++) {
-        if (tokens[close].type === 'blockquote_open') depth++;
-        else if (tokens[close].type === 'blockquote_close' && --depth === 0) break;
-      }
-      open.tag = 'aside';
-      open.attrSet('class', `callout ${kind.toLowerCase()}`);
-      open.attrSet('data-kind', kind);
-      if (tokens[close]) tokens[close].tag = 'aside';
-      inline.content = inline.content.slice(match[0].length);
-      const title = Object.assign(new state.Token('mdr_callout_title', 'p', 0), { block: true, meta: { label: calloutTitles[kind] } });
-      // A first paragraph that held only the marker goes; the title takes its place.
-      if (!inline.content.trim()) tokens.splice(i + 1, 3, title);
-      else tokens.splice(i + 1, 0, title);
-    }
+  /** The front matter's text: VS Code keeps it in `meta.content` (its yamlPreamble.ts); another plugin may keep a string. */
+  const frontOf = (state) => {
+    const front = state.tokens.find((token) => token.type === 'front_matter');
+    return { front, text: front && (typeof front.meta === 'string' ? front.meta : front.meta?.content) };
+  };
+
+  // Slides (`format: slides …`): each one framed at its ratio, the footnotes after the last.
+  function framesRule(state) {
+    if (state.inlineMode || own(state.env).nested) return;
+    const format = formatOf(frontOf(state).text);
+    if (format?.kind === 'slides') frameSlides(state, format.ratio);
   }
 
   // The theme: the front matter (VS Code's own plugin keeps it as a `front_matter` token) dresses the whole document.
   function themeRule(state) {
     if (state.inlineMode || own(state.env).nested) return;
-    const front = state.tokens.find((token) => token.type === 'front_matter');
-    // VS Code keeps the front matter's text in `meta.content` (its yamlPreamble.ts); another plugin may keep a string.
-    const text = front && (typeof front.meta === 'string' ? front.meta : front.meta?.content);
+    const { front, text } = frontOf(state);
     const found = front && themeOf(text);
+    // A4 or Letter: the sheet's width (on the themed page, or around the document alone).
+    const format = front ? formatOf(text) : null;
+    const width = format?.kind === 'paper' ? format.width : null;
     // Markdownazol's settings are not content: VS Code shows a front matter as a table by default
     // (`markdown.preview.frontMatter`), so they leave it once read; the reader's own keys (a title, an author) stay.
     if (front && typeof text === 'string') {
@@ -245,8 +240,12 @@ export function markdownItConventions(md, options = {}) {
       else if (typeof front.meta === 'string') front.meta = rest;
       else front.meta = { ...front.meta, content: rest };
     }
+    if (!found && width) {
+      state.tokens.unshift(Object.assign(new state.Token('mdr_paper_open', 'div', 1), { block: true, meta: { width } }));
+      state.tokens.push(Object.assign(new state.Token('mdr_paper_close', 'div', -1), { block: true }));
+    }
     if (!found) return;
-    state.tokens.unshift(Object.assign(new state.Token('mdr_theme_open', 'div', 1), { block: true, meta: found }));
+    state.tokens.unshift(Object.assign(new state.Token('mdr_theme_open', 'div', 1), { block: true, meta: { ...found, width } }));
     state.tokens.push(Object.assign(new state.Token('mdr_theme_close', 'div', -1), { block: true }));
   }
 
@@ -265,12 +264,20 @@ export function markdownItConventions(md, options = {}) {
           if (name && !data.figures.has(name)) data.figures.set(name, data.figures.size + 1);
         }
       };
+      // Footnotes are numbered in the order of their first reference in the document: a reference inside a column is
+      // read only when the column is rendered, later, so the order is taken here, from the text in place.
+      const notes = (text) => {
+        for (const match of text.replace(/(`+)[\s\S]*?\1/g, '').matchAll(/\[\^([^\]\s]+)\](?!:)/g)) {
+          if (data.footnotes.has(match[1]) && !data.order.includes(match[1])) data.order.push(match[1]);
+        }
+      };
       for (const token of state.tokens) {
-        if (token.type === 'inline') figures(token.content);
+        if (token.type === 'inline') figures(token.content), notes(token.content);
         else if (token.type === 'math_block') displays.push(token.content);
         else if ((token.type === 'mdlayout_canvas' || token.type === 'mdlayout_page') && token.map) {
           const raw = lines.slice(token.map[0], token.map[1]).join(String.fromCharCode(10));
           figures(raw);
+          notes(raw);
           for (const match of raw.matchAll(/\$\$([\s\S]*?)\$\$/g)) displays.push(match[1]);
         }
       }
@@ -303,12 +310,21 @@ export function markdownItConventions(md, options = {}) {
   function headingsRule(state) {
     if (state.inlineMode || own(state.env).nested) return;
     const tokens = state.tokens;
-    const plain = (token) => (token.children ?? []).map((child) => (child.type === 'text' || child.type === 'code_inline' || child.type === 'emoji' ? child.content : plain(child))).join('');
+    // A styled span of mdlayout (`[mot]{red}`) carries its text as Markdown: its words count, not its marks.
+    const plain = (token) =>
+      (token.children ?? [])
+        .map((child) => {
+          if (child.type === 'text' || child.type === 'code_inline' || child.type === 'emoji') return child.content;
+          if (child.type === 'mdlayout_styled') return plain({ children: md.parseInline(child.content ?? '', {})[0]?.children });
+          return plain(child);
+        })
+        .join('');
     const headings = [];
     for (let i = 0; i < tokens.length - 1; i++) if (tokens[i].type === 'heading_open') headings.push({ open: tokens[i], text: plain(tokens[i + 1]), level: Number(tokens[i].tag.slice(1)) });
     const slugs = slugsOf(headings.map((heading) => heading.text));
     headings.forEach((heading, k) => heading.open.attrGet('id') || heading.open.attrSet('id', slugs[k]));
-    const entries = headings.map((heading, k) => ({ text: heading.text.trim(), level: heading.level, slug: slugs[k] })).filter((entry) => entry.text);
+    // A written anchor (`## Title {#name}`, extras.js) is the heading's id: the table of contents leads there.
+    const entries = headings.map((heading, k) => ({ text: heading.text.trim(), level: heading.level, slug: heading.open.attrGet('id') || slugs[k] })).filter((entry) => entry.text);
     for (const token of tokens) if (token.type === 'mdr_toc') token.meta.entries = entries.filter((entry) => entry.level <= token.meta.depth);
   }
 
@@ -352,11 +368,11 @@ export function markdownItConventions(md, options = {}) {
   md.block.ruler.before('paragraph', 'mdr_toc', tocRule);
   md.block.ruler.before('reference', 'mdr_footnote_def', footnoteDefRule, { alt: ['paragraph'] });
   md.inline.ruler.before('link', 'mdr_footnote_ref', footnoteRefRule);
-  md.core.ruler.before('inline', 'mdr_callouts', calloutRule);
   md.core.ruler.before('inline', 'mdr_numbering', numberingRule);
   md.core.ruler.push('mdr_tasks', taskRule);
   md.core.ruler.push('mdr_headings', headingsRule);
   md.core.ruler.push('mdr_references', referencesRule);
+  md.core.ruler.push('mdr_frames', framesRule);
   md.core.ruler.push('mdr_footnotes', footnotesRule);
   md.core.ruler.push('mdr_theme', themeRule);
   // 🔴 VS Code reads a document with one `env` (and caches the tokens) and renders it with another, fresh one
@@ -370,7 +386,6 @@ export function markdownItConventions(md, options = {}) {
   // ── Rendering ─────────────────────────────────────────────────
   const rules = md.renderer.rules;
   rules.mdr_slide = () => '<hr class="mdr-slide">\n';
-  rules.mdr_callout_title = (tokens, idx) => `<p class="callout-title">${escape(tokens[idx].meta.label)}</p>\n`;
   rules.mdr_task_box = (tokens, idx) => `<input class="task-box" type="checkbox" disabled${tokens[idx].meta.done ? ' checked' : ''}> `;
   rules.mdr_toc = (tokens, idx) => {
     const entries = tokens[idx].meta.entries;
@@ -379,25 +394,49 @@ export function markdownItConventions(md, options = {}) {
     return `<nav class="toc"><ol>${items}</ol></nav>\n`;
   };
   rules.mdr_footnote_def = () => '';
-  rules.mdr_footnote_ref = (tokens, idx) => {
+  // Each reference has its own anchor (a note cited twice: `fnref-a`, then `fnref-a-2`), counted while rendering: VS Code
+  // renders the same tokens again with a fresh `env`. The way back leads to the first one.
+  const seenRefs = new WeakMap();
+  rules.mdr_footnote_ref = (tokens, idx, _options, env) => {
     const { label, number } = tokens[idx].meta;
-    return `<sup class="footnote-ref"><a href="#fn-${escape(label)}" id="fnref-${escape(label)}">${number}</a></sup>`;
+    const seen = seenRefs.get(env ?? rules) ?? new Map();
+    seenRefs.set(env ?? rules, seen);
+    const count = (seen.get(label) ?? 0) + 1;
+    seen.set(label, count);
+    const id = count === 1 ? `fnref-${label}` : `fnref-${label}-${count}`;
+    return `<sup class="footnote-ref"><a href="#fn-${escape(label)}" id="${escape(id)}">${number}</a></sup>`;
   };
+  // A note of one paragraph stays on its line; one of several is rendered as blocks, the way back in its last paragraph.
+  function noteBody(source, env) {
+    if (!/\n\s*\n/.test(source)) return md.renderInline(source, env);
+    const data = own(env);
+    data.nested++;
+    try {
+      return md.render(source, env).trim();
+    } finally {
+      data.nested--;
+    }
+  }
   rules.mdr_footnotes = (tokens, idx, _options, env) => {
     const data = own(env);
     if (!data.order.length) return '';
     const items = [...data.order]
-      .map((label) => `<li id="fn-${escape(label)}">${md.renderInline(data.footnotes.get(label) ?? '', env)} <a class="footnote-back" href="#fnref-${escape(label)}">↩</a></li>`)
+      .map((label) => {
+        const body = noteBody(data.footnotes.get(label) ?? '', env);
+        const back = `<a class="footnote-back" href="#fnref-${escape(label)}">↩</a>`;
+        return `<li id="fn-${escape(label)}">${body.endsWith('</p>') ? `${body.slice(0, -4)} ${back}</p>` : `${body} ${back}`}</li>`;
+      })
       .join('\n');
     return `<section class="footnotes"><ol>\n${items}\n</ol></section>\n`;
   };
   rules.mdr_figure_ref = (tokens, idx) => {
     const { name, number } = tokens[idx].meta;
-    return number ? `<a class="figure-ref" href="#fig-${escape(name)}">Figure ${number}</a>` : `<span class="figure-ref missing">Figure ?</span>`;
+    return number ? `<a class="figure-ref" href="#fig-${escape(name)}">${escape(words.figure)} ${number}</a>` : `<span class="figure-ref missing">${escape(words.figure)} ?</span>`;
   };
   rules.mdr_theme_open = (tokens, idx) => {
-    const { theme, background } = tokens[idx].meta;
+    const { theme, background, width } = tokens[idx].meta;
     const vars = [];
+    if (width) vars.push(`--mdr-page-width:${width}px`);
     if (theme) {
       for (const key of THEME_COLOURS) if (theme[key]) vars.push(`--mdr-${key}:${theme[key]}`);
       vars.push(`--mdr-font:${FONTS[theme.font]}`, `--mdr-heading-font:${FONTS[theme.headings]}`);
@@ -405,8 +444,15 @@ export function markdownItConventions(md, options = {}) {
     vars.push(`--mdr-paper:${background ?? '#ffffff'}`);
     // A background without a theme: the text takes the tone the paper needs (as Markdownazol does).
     const tone = theme ? '' : ` paper-only ${isLight(background) ? 'light' : 'dark'}`;
-    return `<div class="mdr-themed${tone}" style="${escape(vars.join(';'))}">\n`;
+    return `<div class="mdr-themed${tone}${width ? ' mdr-paper' : ''}" style="${escape(vars.join(';'))}">\n`;
   };
+  rules.mdr_paper_open = (tokens, idx) => `<div class="mdr-paper" style="--mdr-page-width:${Number(tokens[idx].meta.width)}px">\n`;
+  rules.mdr_paper_close = () => '</div>\n';
+  rules.mdr_slide_frame_open = (tokens, idx) => {
+    const { ratio, style } = tokens[idx].meta;
+    return `<section class="mdr-slide-frame${style ? ' tinted' : ''}" style="${escape([`aspect-ratio:${ratio}`, style].filter(Boolean).join(';'))}">\n`;
+  };
+  rules.mdr_slide_frame_close = () => '</section>\n';
   rules.mdr_theme_close = () => '</div>\n';
   rules.mdr_data = (tokens, idx, _options, env) => {
     // The reading's notes, for this rendering (and for the text of layout blocks, read while rendering).
@@ -440,7 +486,7 @@ export function markdownItConventions(md, options = {}) {
       const name = figureOf(hints);
       const number = name && own(env).figures.get(name);
       if (!number) return html;
-      const caption = `<figcaption class="figcaption">Figure ${number}${found.alt ? ` - ${escape(found.alt)}` : ''}</figcaption>`;
+      const caption = `<figcaption class="figcaption">${escape(words.figure)} ${number}${found.alt ? ` - ${escape(found.alt)}` : ''}</figcaption>`;
       return html.replace(/^<figure /, `<figure id="fig-${escape(name)}" `).replace(/<\/figure>$/, `${caption}</figure>`);
     };
   }

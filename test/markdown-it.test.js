@@ -1,4 +1,4 @@
-// Le greffon markdown-it, contre un vrai markdown-it : l'essai se saute (et le dit) tant que markdown-it n'est pas
+// Le plugin markdown-it, contre un vrai markdown-it : l'essai se saute (et le dit) tant que markdown-it n'est pas
 // installé en dépendance de développement — un téléchargement, à faire avec l'accord de l'utilisateur.
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
@@ -11,7 +11,7 @@ try {
   MarkdownIt = null;
 }
 
-test('le greffon markdown-it rend la syntaxe de mdlayout', { skip: MarkdownIt ? false : 'markdown-it is not installed' }, () => {
+test('le plugin markdown-it rend la syntaxe de mdlayout', { skip: MarkdownIt ? false : 'markdown-it is not installed' }, () => {
   const md = new MarkdownIt().use(markdownItMdLayout);
   const canvas = md.render('Avant.\n\n::::canvas{responsive}\n:::hero{full, bg:#1a1a2e}\n# Bonjour\n:::\n::::\n\nAprès.\n');
   assert.match(canvas, /<p>Avant\.<\/p>/);
@@ -33,7 +33,7 @@ test('le greffon markdown-it rend la syntaxe de mdlayout', { skip: MarkdownIt ? 
   assert.ok(!md.render('[x]{color:red;background:url(javascript:alert(1))}').includes('javascript:'));
 });
 
-test('le greffon markdown-it lit les pages libres, les tableaux fusionnés et stylés, l’alignement', { skip: MarkdownIt ? false : 'markdown-it is not installed' }, () => {
+test('le plugin markdown-it lit les pages libres, les tableaux fusionnés et stylés, l’alignement', { skip: MarkdownIt ? false : 'markdown-it is not installed' }, () => {
   const md = new MarkdownIt().use(markdownItMdLayout);
   // Une page libre : ses cadres placés, leur texte rendu par markdown-it.
   const page = md.render('::::page{size:16:9}\n:::titre{x:10%, y:10%, w:80%, h:20%}\n# Bonjour\n:::\n::::\n\nAprès.\n');
@@ -63,4 +63,32 @@ test("un canevas illisible le dit dans la page, avec son texte", { skip: Markdow
   const html = md.render("::::canvas{responsive}\n:::a{half}\nNon fermé\n::::\n");
   assert.ok(html.includes('class="mdl-error"'), html);
   assert.ok(html.includes("never closed") && html.includes("Non fermé"), html);
+});
+
+test('les tableaux fusionnés se lisent en une fois : chacun fusionné, en temps linéaire', { skip: MarkdownIt ? false : 'markdown-it is not installed' }, () => {
+  const md = new MarkdownIt().use(markdownItMdLayout);
+  const one = (n) => [`| A${n} | B |`, '|---|---|', `| ${n} | > |`, '| x | y |'].join('\n');
+  // Trois tableaux fusionnés à la suite : chacun garde sa fusion (avant, un tableau relu après le précédent).
+  const three = md.render([one(1), one(2), one(3)].join('\n\n'));
+  assert.equal((three.match(/colspan="2"/g) || []).length, 3, three);
+  assert.equal((three.match(/<td/g) || []).length, 9, three);
+  for (const n of [1, 2, 3]) assert.match(three, new RegExp(`<td colspan="2">${n}</td>`));
+  // 2 000 tableaux fusionnés : 4,9 s quand la règle relisait toute la liste après chaque tableau, quelques dizaines de
+  // millisecondes en une lecture. La borne laisse de la marge à une machine lente.
+  const many = Array.from({ length: 2000 }, (_, n) => one(n)).join('\n\n');
+  const started = performance.now();
+  const html = md.render(many);
+  const took = performance.now() - started;
+  assert.equal((html.match(/colspan="2"/g) || []).length, 2000);
+  assert.ok(took < 1500, `2 000 tableaux en ${Math.round(took)} ms`);
+});
+
+test('un média au milieu d’une phrase est un <span>, seul dans son paragraphe une <figure>', { skip: !MarkdownIt && 'markdown-it is not installed' }, () => {
+  const md = new MarkdownIt().use(markdownItMdLayout);
+  const among = md.render('Voici ![logo](logo.png){third} au milieu.\n');
+  assert.match(among, /<p>Voici <span class="mdl-media mdl-media--image mdl-media--inline[^"]*"[^>]*><img src="logo\.png"[^>]*><\/span> au milieu\.<\/p>/);
+  assert.ok(!among.includes('<figure'));
+  assert.match(md.render('![logo](logo.png){third}\n'), /<figure class="mdl-media mdl-media--image[^"]*"/);
+  // Deux images sur une ligne : l’une à côté de l’autre, dans le texte.
+  assert.equal((md.render('![a](a.png){third} ![b](b.png){third}\n').match(/<span class="mdl-media/g) || []).length, 2);
 });

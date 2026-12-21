@@ -17,6 +17,7 @@ import { parseCanvas as _parseCanvas } from './parser/canvas-parser.js';
 import { parseMedia as _parseMedia } from './parser/media-parser.js';
 import { parseInlineStyled as _parseInlineStyled } from './parser/inline-parser.js';
 import { renderToHTML as _renderToHTML } from './renderer/html-renderer.js';
+import { escapeHtml as _escapeHtml } from './utils.js';
 
 // ── Parsers ───────────────────────────────────────────────────────────
 export { parseHints } from './parser/hint-parser.js';
@@ -95,7 +96,7 @@ export function mdlayout(markdown, options = {}) {
   // ── 0. Process pages (free layout: frames, shapes, layers) ─────────
   try {
     for (const page of _parsePages(markdown)) {
-      if (page.raw) result = result.replace(page.raw, _renderPage(page, safeOptions));
+      if (page.raw) { const html = _renderPage(page, safeOptions); result = result.replace(page.raw, () => html); }
     }
   } catch (err) {
     console.error('[mdlayout] Page processing error:', err.message);
@@ -106,18 +107,24 @@ export function mdlayout(markdown, options = {}) {
     const canvases = _parseCanvas(markdown);
     for (const canvas of canvases) {
       const html = _renderToHTML(canvas, safeOptions);
-      result = result.replace(canvas.raw, html);
+      result = result.replace(canvas.raw, () => html); // une fonction : le HTML n'est pas un motif (`$&`, `$$`)
     }
   } catch (err) {
     console.error('[mdlayout] Canvas processing error:', err.message);
   }
 
   // ── 2. Process media with hints ─────────────────────────────────────
+  // Alone on its line: a figure; among other text, a span (a figure cannot sit inside the paragraph around it).
+  const among = (match, offset, whole) => {
+    const start = whole.lastIndexOf('\n', offset - 1) + 1;
+    const end = whole.indexOf('\n', offset + match.length);
+    return (whole.slice(start, offset) + whole.slice(offset + match.length, end < 0 ? whole.length : end)).trim() !== '';
+  };
   // Process images: ![alt](url){hints}
-  result = result.replace(/!\[([^\]]*)\]\(([^)]+)\)\{([^}]*)\}/g, (match) => {
+  result = result.replace(/!\[([^\]]*)\]\(([^)]+)\)\{([^}]*)\}/g, (match, ...rest) => {
     try {
       const media = _parseMedia(match);
-      if (media) return _renderToHTML(media, safeOptions);
+      if (media) return _renderToHTML(media, { ...safeOptions, inline: among(match, rest.at(-2), rest.at(-1)) });
     } catch (err) {
       console.error('[mdlayout] Image media processing error:', err.message);
     }
@@ -125,10 +132,10 @@ export function mdlayout(markdown, options = {}) {
   });
 
   // Process video: !video(url){hints} or !video(url)
-  result = result.replace(/!video\(([^)]+)\)(?:\{([^}]*)\})?/g, (match) => {
+  result = result.replace(/!video\(([^)]+)\)(?:\{([^}]*)\})?/g, (match, ...rest) => {
     try {
       const media = _parseMedia(match);
-      if (media) return _renderToHTML(media, safeOptions);
+      if (media) return _renderToHTML(media, { ...safeOptions, inline: among(match, rest.at(-2), rest.at(-1)) });
     } catch (err) {
       console.error('[mdlayout] Video media processing error:', err.message);
     }
@@ -136,10 +143,10 @@ export function mdlayout(markdown, options = {}) {
   });
 
   // Process audio: !audio(url){hints} or !audio(url)
-  result = result.replace(/!audio\(([^)]+)\)(?:\{([^}]*)\})?/g, (match) => {
+  result = result.replace(/!audio\(([^)]+)\)(?:\{([^}]*)\})?/g, (match, ...rest) => {
     try {
       const media = _parseMedia(match);
-      if (media) return _renderToHTML(media, safeOptions);
+      if (media) return _renderToHTML(media, { ...safeOptions, inline: among(match, rest.at(-2), rest.at(-1)) });
     } catch (err) {
       console.error('[mdlayout] Audio media processing error:', err.message);
     }
@@ -153,7 +160,7 @@ export function mdlayout(markdown, options = {}) {
       result = processed;
       for (let i = 0; i < nodes.length; i++) {
         const html = _renderToHTML(nodes[i], safeOptions);
-        result = result.replace(`<!--mdl-inline-${i}-->`, html);
+        result = result.replace(`<!--mdl-inline-${i}-->`, () => html);
       }
     }
   } catch (err) {
@@ -163,17 +170,3 @@ export function mdlayout(markdown, options = {}) {
   return result;
 }
 
-/**
- * Escape HTML entities (minimal, no DOM). Used as default renderMarkdown
- * to prevent XSS when no custom renderer is provided.
- * @param {string} str
- * @returns {string}
- */
-function _escapeHtml(str) {
-  if (!str) return '';
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}

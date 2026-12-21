@@ -1,4 +1,4 @@
-// Le greffon remark, contre un vrai unified : les essais se sautent (et le disent) tant que unified, remark-parse et
+// Le plugin remark, contre un vrai unified : les essais se sautent (et le disent) tant que unified, remark-parse et
 // remark-gfm ne sont pas installés en dépendances de développement ; ceux qui vont jusqu'au HTML attendent aussi
 // remark-rehype et rehype-stringify, et celui de la cohabitation remark-directive.
 import { strict as assert } from 'node:assert';
@@ -121,4 +121,11 @@ test('remark avec remark-directive : le canvas est lu, les autres directives res
   assert.match(out, /data-block-name="programme"/);
   assert.match(out, /Une note\./);
   assert.ok(!out.includes(':::'), out);
+});
+
+test('remark : un média parmi du texte est un <span>, seul dans son paragraphe une figure', { skip: html }, async () => {
+  const among = await render('Une image ![carte](carte.svg){half} dans la phrase.\n');
+  assert.match(among, /<p>Une image <span class="mdl-media mdl-media--image mdl-media--inline[^"]*"/);
+  assert.ok(!among.includes('<figure'));
+  assert.match(await render('![carte](carte.svg){half}\n'), /<figure class="mdl-media mdl-media--image/);
 });

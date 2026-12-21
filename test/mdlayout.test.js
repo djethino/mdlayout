@@ -90,3 +90,30 @@ test("un fond sans couleur de texte donne au texte l'encre qui se lit dessus (th
   assert.ok(!/#1f2328/.test(mdlayout('[mot]{bg:#fde68a, color:#b91c1c}')));
   assert.ok(!/color:#/.test(mdlayout('[mot]{bg:yellow}').replace(/background-color:yellow/, '')));
 });
+
+test("un « $ » du texte reste tel quel : le HTML produit n'est pas lu comme un motif de remplacement", () => {
+  for (const text of ["5 $$ et $& puis $` et $'", "prix : 3 $"]) {
+    const html = mdlayout(`::::canvas{responsive}\n:::a{full}\n${text}\n:::\n::::`);
+    assert.ok(html.includes(text.replace(/&/g, "&amp;").replace(/'/g, "'")), html);
+    assert.ok(!html.includes("::::canvas"), `le texte source recopié : ${html}`);
+    const page = mdlayout(`::::page{w:200, h:100}\n:::text{x:0, y:0, w:100, h:50}\n${text}\n:::\n::::`);
+    assert.ok(!page.includes("::::page"), `la page recopiée : ${page}`);
+    const inline = mdlayout(`avant [${text}]{color:red} après`);
+    assert.ok(inline.includes("avant") && !inline.includes("<!--mdl-inline"), inline);
+  }
+});
+
+test("mdlayout() : un média seul sur sa ligne est une figure, au milieu d'une phrase un <span>", () => {
+  assert.match(mdlayout("![a](a.png){half}"), /^<figure class="mdl-media/);
+  const html = mdlayout("Texte ![a](a.png){half} et !audio(son.mp3) ici.\n\n!video(clip.mp4)");
+  assert.match(html, /^Texte <span class="mdl-media mdl-media--image mdl-media--inline[^>]*><img[^>]*><\/span> et <span class="mdl-media mdl-media--audio mdl-media--inline/);
+  assert.match(html, /\n\n<figure class="mdl-media mdl-media--video/);
+});
+
+test("une police a sa famille de repli : celle de Markdownazol, sans-serif sinon ; une liste écrite reste", () => {
+  const style = (font) => mdlayout(`[mot]{font:"${font}"}`).match(/style="([^"]*)"/)[1];
+  assert.equal(style("Times New Roman"), "font-family:'Times New Roman', serif");
+  assert.equal(style("Courier New"), "font-family:'Courier New', monospace");
+  assert.equal(style("Inter"), "font-family:Inter, sans-serif");
+  assert.equal(style("monospace"), "font-family:monospace");
+});

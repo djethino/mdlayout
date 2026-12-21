@@ -188,7 +188,7 @@ export function remarkMdLayout(options = {}) {
           let at = 0;
           for (const match of node.value.matchAll(TOKEN)) {
             if (match.index > at) out.push({ type: 'text', value: node.value.slice(at, match.index) });
-            out.push(...inline(tokens[Number(match[1])]));
+            out.push(...inline(tokens[Number(match[1])], nodes.length === 1 && node.value.trim() === match[0]));
             at = match.index + match[0].length;
           }
           if (at < node.value.length) out.push({ type: 'text', value: node.value.slice(at) });
@@ -200,11 +200,11 @@ export function remarkMdLayout(options = {}) {
       return out;
     }
 
-    /** One inline mdlayout construct (media or styled span), rendered. */
-    function inline(raw) {
+    /** One inline mdlayout construct (media or styled span), rendered; a media among other text is a span, not a figure. */
+    function inline(raw, alone) {
       if (raw.startsWith('!')) {
         const media = parseMedia(raw);
-        return media ? nodesOf(renderToHTML(media, { includeLabels, embeds }), []) : [{ type: 'text', value: raw }];
+        return media ? nodesOf(renderToHTML(media, { includeLabels, embeds, inline: !alone }), []) : [{ type: 'text', value: raw }];
       }
       const { nodes } = parseInlineStyled(raw);
       if (!nodes.length) return [{ type: 'text', value: raw }];
@@ -230,7 +230,7 @@ export function remarkMdLayout(options = {}) {
         entry.content = hint.before;
         entry.cell.children = inlineBody(hint.before.trim());
         const s = hint.style;
-        // A background with no text colour: the ink that reads on it (a pale cell under a dark theme), as processTables.
+        // A background with no text color: the ink that reads on it (a pale cell under a dark theme), as processTables.
         if (s.bg && !s.color && inkOn(s.bg)) addStyle(entry.cell, `color:${inkOn(s.bg)}`);
         for (const [key, css] of [['bg', 'background'], ['color', 'color'], ['align', 'text-align'], ['valign', 'vertical-align'], ['width', 'width'], ['height', 'height']]) {
           if (s[key]) addStyle(entry.cell, `${css}:${s[key]}`);

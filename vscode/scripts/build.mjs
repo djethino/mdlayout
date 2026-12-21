@@ -1,4 +1,4 @@
-// Prépare l'extension avant son emballage (`vsce package` appelle `vscode:prepublish`) : le greffon copié depuis
+// Prépare l'extension avant son emballage (`vsce package` appelle `vscode:prepublish`) : le plugin copié depuis
 // `packages/mdlayout/src` (une seule source, jamais modifiée ici) et sa feuille de base écrite en fichier, que l'aperçu
 // charge par `markdown.previewStyles`. Rien n'est téléchargé.
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";

@@ -1,4 +1,4 @@
-// Les types du greffon markdown-it de mdlayout (`@asymptomatik/mdlayout/markdown-it`).
+// Les types du plugin markdown-it de mdlayout (`@asymptomatik/mdlayout/markdown-it`).
 export interface MarkdownItMdLayoutOptions {
   /** Montrer le nom des blocs (d'office, oui). */
   includeLabels?: boolean;
@@ -6,6 +6,6 @@ export interface MarkdownItMdLayoutOptions {
   /** Faux : une page de vidéo en ligne devient un lien, pas un cadre (là où les cadres sont interdits). */
   embeds?: boolean;
 }
-/** Le greffon : `new MarkdownIt().use(markdownItMdLayout)`. `md` : l'instance de markdown-it. */
+/** Le plugin : `new MarkdownIt().use(markdownItMdLayout)`. `md` : l'instance de markdown-it. */
 export function markdownItMdLayout(md: unknown, options?: MarkdownItMdLayoutOptions): void;
 export default markdownItMdLayout;

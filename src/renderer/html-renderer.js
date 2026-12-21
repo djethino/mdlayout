@@ -14,6 +14,7 @@ import { resolveHints } from '../resolver/hint-resolver.js';
 import { embedUrl } from '../media/embed.js';
 import { solveConstraints } from '../solver/constraint-solver.js';
 import { solveGrid } from '../solver/grid-solver.js';
+import { escapeHtml as _esc, escapeHtml as _escAttr } from '../utils.js';
 
 /**
  * @typedef {import('../ast/types.js').CanvasNode} CanvasNode
@@ -32,6 +33,8 @@ import { solveGrid } from '../solver/grid-solver.js';
  * @property {Object.<string, number>} [blockHeights] - Measured block heights for fixed mode (% of canvas)
  * @property {boolean} [embeds=true] - False: a video page (YouTube, Vimeo, Dailymotion) becomes a link, not a frame
  * @property {boolean} [includeLabels=true] - Include block name labels
+ * @property {boolean} [inline=false] - A media among other text (a sentence, two images on a line): a `<span>`, since a
+ *   `<figure>` cannot sit inside a paragraph (the browser would close the paragraph before it)
  */
 
 /**
@@ -197,7 +200,7 @@ function _renderBlock(block, options) {
  */
 function _renderMedia(media, options) {
   const { classes, style } = resolveHints(media.hints);
-  const allClasses = ['mdl-media', `mdl-media--${media.mediaType}`, ...classes];
+  const allClasses = ['mdl-media', `mdl-media--${media.mediaType}`, ...(options.inline ? ['mdl-media--inline'] : []), ...classes];
   const styleAttr = style ? ` style="${_escAttr(style)}"` : '';
 
   let innerHtml;
@@ -227,7 +230,8 @@ function _renderMedia(media, options) {
       innerHtml = '';
   }
 
-  return `<figure class="${allClasses.join(' ')}"${styleAttr}>${innerHtml}</figure>`;
+  const tag = options.inline ? 'span' : 'figure';
+  return `<${tag} class="${allClasses.join(' ')}"${styleAttr}>${innerHtml}</${tag}>`;
 }
 
 // ── Inline Styled ─────────────────────────────────────────────────────
@@ -262,28 +266,7 @@ function _renderBody(body, options) {
   return _esc(body);
 }
 
-/**
- * Escape HTML entities.
- * @param {string} str
- * @returns {string}
- */
-function _esc(str) {
-  if (!str) return '';
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
 
-/**
- * Escape for HTML attribute values.
- * @param {string} str
- * @returns {string}
- */
-function _escAttr(str) {
-  return _esc(str);
-}
 
 /**
  * Build data attributes string.

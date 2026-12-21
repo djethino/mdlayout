@@ -19,6 +19,7 @@ import { parseCanvas } from '../parser/canvas-parser.js';
 import { parseMedia } from '../parser/media-parser.js';
 import { parseInlineStyled } from '../parser/inline-parser.js';
 import { renderToHTML } from '../renderer/html-renderer.js';
+import { escapeHtml as _escapeHtml } from '../utils.js';
 
 /**
  * @typedef {Object} MdLayoutOptions
@@ -86,6 +87,25 @@ export function markedMdLayout(options = {}) {
     return _escapeHtml(text);
   }
 
+  /**
+   * The canvas at the start of `src`, up to its `::::` alone on its line, or `null` if it is never closed. A `::::` in a
+   * fenced block inside the canvas is code, not its end (a lazy `[\s\S]*?::::` stopped there).
+   */
+  function canvasSource(src) {
+    if (!/^::::canvas(?:\{[^}\n]*\})?[^\n]*\n/.test(src)) return null;
+    let at = src.indexOf('\n') + 1;
+    let fence = false;
+    while (at < src.length) {
+      const next = src.indexOf('\n', at);
+      const end = next < 0 ? src.length : next + 1;
+      const line = src.slice(at, next < 0 ? src.length : next).replace(/\r$/, '');
+      if (/^\s{0,3}(```|~~~)/.test(line)) fence = !fence;
+      else if (!fence && /^::::\s*$/.test(line)) return src.slice(0, end);
+      at = end;
+    }
+    return null;
+  }
+
   return {
     extensions: [
       // ── Canvas block extension ──────────────────────────────────
@@ -98,11 +118,8 @@ export function markedMdLayout(options = {}) {
         },
 
         tokenizer(src) {
-          const canvasRe = /^::::canvas(\{[^}]*\})?([^\n]*)\n([\s\S]*?)::::\n?/;
-          const match = src.match(canvasRe);
-          if (!match) return undefined;
-
-          const raw = match[0];
+          const raw = canvasSource(src);
+          if (!raw) return undefined;
 
           // Parse using our parser
           let canvases;
@@ -184,6 +201,7 @@ export function markedMdLayout(options = {}) {
         renderer(token) {
           return renderToHTML(token.media, {
             includeLabels: options.includeLabels !== false,
+            inline: token.alone !== true,
           });
         },
       },
@@ -222,6 +240,14 @@ export function markedMdLayout(options = {}) {
       },
     ],
 
+    // A media alone in its paragraph (or a list item's text) is a figure; among other text, a span: a <figure> inside a
+    // <p> would make the browser close the paragraph before it.
+    walkTokens(token) {
+      if ((token.type !== 'paragraph' && token.type !== 'text') || !Array.isArray(token.tokens)) return;
+      const seen = token.tokens.filter((child) => !((child.type === 'text' || child.type === 'br') && !String(child.raw).trim()));
+      if (seen.length === 1 && seen[0].type === 'mdlayout-media') seen[0].alone = true;
+    },
+
     hooks: {
       preprocess(markdown) {
         // Capture the marked instance for use in renderers.
@@ -235,16 +261,3 @@ export function markedMdLayout(options = {}) {
   };
 }
 
-/**
- * Escape HTML entities (minimal, no DOM).
- * @param {string} str
- * @returns {string}
- */
-function _escapeHtml(str) {
-  if (!str) return '';
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}

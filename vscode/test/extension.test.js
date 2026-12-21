@@ -1,11 +1,11 @@
-// L'extension elle-même, avec un faux module `vscode` (VS Code ne tourne pas ici) : elle s'active, donne ses greffons à
+// L'extension elle-même, avec un faux module `vscode` (VS Code ne tourne pas ici) : elle s'active, donne ses plugins à
 // l'aperçu, ouvre l'aperçu d'un fichier Mermaid par un document virtuel, et ne lit rien d'autre par ce chemin.
 import { strict as assert } from 'node:assert';
 import Module, { createRequire } from 'node:module';
 import { test } from 'node:test';
 import MarkdownIt from 'markdown-it';
 
-// L'extension charge le greffon copié à la construction : la construire d'abord (ce qu'elle écrit est ignoré par git).
+// L'extension charge le plugin copié à la construction : la construire d'abord (ce qu'elle écrit est ignoré par git).
 await import('../scripts/build.mjs');
 
 class Uri {
@@ -60,7 +60,7 @@ function fakeVscode(files) {
   };
 }
 
-test("l'extension : ses greffons, et l'aperçu d'un fichier Mermaid par un document virtuel", async () => {
+test("l'extension : ses plugins, et l'aperçu d'un fichier Mermaid par un document virtuel", async () => {
   const { api, seen } = fakeVscode({ '/projet/flux.mmd': 'graph TD\n  A-->B\n', '/projet/secret.txt': 'secret' });
   const resolve = Module._resolveFilename;
   Module._resolveFilename = function (request, ...rest) {
@@ -74,7 +74,7 @@ test("l'extension : ses greffons, et l'aperçu d'un fichier Mermaid par un docum
     const exported = await extension.activate(context);
     assert.ok(context.subscriptions.length >= 4);
 
-    // Les greffons donnés à l'aperçu : mdlayout et les conventions, vidéos en ligne en liens.
+    // Les plugins donnés à l'aperçu : mdlayout et les conventions, vidéos en ligne en liens.
     const md = exported.extendMarkdownIt(new MarkdownIt());
     const html = md.render('> [!TIP]\n> Astuce.\n\n!video(https://vimeo.com/123)\n');
     assert.match(html, /callout tip/);

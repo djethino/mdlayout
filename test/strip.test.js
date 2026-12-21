@@ -54,7 +54,7 @@ test('strip leaves plain Markdown and counts what it left out', () => {
       '|---|---|',
       '| Basic | 10 |',
       '',
-      '---',
+      '***',
       '',
       '```markdown',
       '::::canvas',
@@ -81,4 +81,18 @@ test('strip removes a table of contents line with its depth', () => {
   const { markdown, removed } = stripLayout('# A\n\n[[toc]]{depth:5}\n\nText.\n');
   assert.equal(markdown, '# A\n\n\nText.\n');
   assert.equal(removed, 1);
+});
+
+test('strip laisse le code en ligne, les blocs ::: qui ne sont pas de mdlayout, et ne fait pas d’un paragraphe un titre', () => {
+  // Le code en ligne ne perd ni ses accolades ni ses crochets.
+  const code = stripLayout('Appeler `function f(){}` puis `a[i]{x:1}`, et [rouge]{color:red}.').markdown;
+  assert.equal(code, 'Appeler `function f(){}` puis `a[i]{x:1}`, et rouge.');
+  assert.equal(stripLayout('`` a `b`{x} `` et ![i](i.png){width:half}').markdown, '`` a `b`{x} `` et ![i](i.png)');
+  // Une diapositive collée sous un paragraphe : `***`, pas `---` (qui en ferait un titre de niveau 2).
+  assert.equal(stripLayout('Un paragraphe\n---slide---\nSuite').markdown, 'Un paragraphe\n***\nSuite');
+  // Un avertissement de Docusaurus hors d’un canevas reste ; les blocs d’un canevas et d’une page partent.
+  const admonition = ':::tip[Astuce]\nTexte\n:::';
+  assert.equal(stripLayout(admonition).markdown, admonition);
+  assert.equal(stripLayout('::::canvas{responsive}\n:::a{full}\nA\n:::\n::::\n\n:::note\nN\n:::').markdown, 'A\n\n:::note\nN\n:::');
+  assert.equal(stripLayout('::::page{w:100, h:50}\n:::text{x:0, y:0}\nP\n:::\n::::').markdown, 'P');
 });

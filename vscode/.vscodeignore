@@ -10,6 +10,12 @@ PUBLISHING.md
 mdlayout/index.js
 mdlayout/strip.js
 mdlayout/adapters/marked-plugin.js
+mdlayout/adapters/remark-plugin.js
+mdlayout/browser.js
+# La feuille de style de la bibliothèque est écrite à la construction (media/mdlayout.css)
+mdlayout/renderer/css-generator.js
+# Les paquets déjà faits
+*.vsix
 # Les outils d'emballage et de publication (leur verrou)
 tools/**
 # Le dessin de l'icône (le paquet emporte icon.png)

@@ -1,6 +1,7 @@
 # @asymptomatik/mdlayout
 
-On npm: https://www.npmjs.com/package/@asymptomatik/mdlayout
+On npm: https://www.npmjs.com/package/@asymptomatik/mdlayout - documentation and examples:
+https://asymptomatik.com/mdlayout
 
 Spatial layout extension for Markdown. Position blocks, images, and styled content using a simple hint syntax.
 
@@ -9,7 +10,10 @@ Spatial layout extension for Markdown. Position blocks, images, and styled conte
 Published as ES modules, plus a ready-made `<script>` build (`dist/mdlayout.iife.js`, global `mdlayout`) for a
 page without a build step: [In a web page, without npm](#in-a-web-page-without-npm).
 
-> **Note on AST structure**: The spec calls for 4 separate AST files. The implementation uses a single `src/ast/types.js` with factory functions, which is simpler to maintain. This is a conscious deviation.
+To read these documents in VS Code's Markdown preview: the extension
+[mdlayout - Markdown layout](https://marketplace.visualstudio.com/items?itemName=asymptomatik.mdlayout). To write them
+without typing the syntax: [Markdownazol](https://asymptomatik.com/markdownazol), a Markdown editor whose layouts,
+tables and styles are this syntax.
 
 ## Installation
 
@@ -123,9 +127,11 @@ admonitions, are left to their plugins. Options: `includeLabels`, `blockHeights`
 ### In a web page, without npm
 
 The files of the package are plain ES modules without dependencies: a page imports them straight from a CDN. Pin the
-version. With markdown-it, which reads the whole syntax:
+version. A whole page, with markdown-it, which reads the whole syntax:
 
 ```html
+<!doctype html>
+<meta charset="utf-8">
 <main id="page"></main>
 <script type="text/markdown" id="source">
 ::::canvas{responsive}
@@ -140,8 +146,8 @@ version. With markdown-it, which reads the whole syntax:
 </script>
 <script src="https://cdn.jsdelivr.net/npm/markdown-it@14.3.3/dist/markdown-it.min.js"></script>
 <script type="module">
-  import { markdownItMdLayout } from 'https://cdn.jsdelivr.net/npm/@asymptomatik/mdlayout@0.1.4/src/adapters/markdown-it-plugin.js';
-  import { generateBaseCSS, generatePageCSS } from 'https://cdn.jsdelivr.net/npm/@asymptomatik/mdlayout@0.1.4/src/index.js';
+  import { markdownItMdLayout } from 'https://cdn.jsdelivr.net/npm/@asymptomatik/mdlayout@0.2.0/src/adapters/markdown-it-plugin.js';
+  import { generateBaseCSS, generatePageCSS } from 'https://cdn.jsdelivr.net/npm/@asymptomatik/mdlayout@0.2.0/src/index.js';
 
   const style = document.createElement('style');
   style.textContent = generateBaseCSS() + generatePageCSS();
@@ -156,8 +162,21 @@ The same with classic scripts: `dist/mdlayout.iife.js` puts everything under the
 the main entry, and `markdownItMdLayout`, `markedMdLayout`, `remarkMdLayout`):
 
 ```html
+<!doctype html>
+<meta charset="utf-8">
+<main id="page"></main>
+<script type="text/markdown" id="source">
+::::canvas{responsive}
+:::text{two-thirds}
+## Programme
+:::
+:::info{third, bg:#f1f5f9, pad:normal}
+**Where**: 12 Potters’ Lane
+:::
+::::
+</script>
 <script src="https://cdn.jsdelivr.net/npm/markdown-it@14.3.3/dist/markdown-it.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@asymptomatik/mdlayout@0.1.4/dist/mdlayout.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@asymptomatik/mdlayout@0.2.0/dist/mdlayout.iife.js"></script>
 <script>
   const style = document.createElement('style');
   style.textContent = mdlayout.generateBaseCSS() + mdlayout.generatePageCSS();
@@ -241,7 +260,7 @@ For multi-word block references, use quoted values: `below:"blockA blockB"`.
 |------|-----|---------|
 | `color:red` | `color: red` | Text color |
 | `bg:#1a1a2e` | `background-color: #1a1a2e` | Background |
-| `font:serif` | `font-family: serif` | Font family |
+| `font:serif` | `font-family: serif` | Font family; a named font gets a fallback family (`font:"Times New Roman"` → `'Times New Roman', serif`, `sans-serif` for an unknown one) |
 | `size:xl` | `font-size: 1.5rem` | xs/sm/md/lg/xl or direct |
 | `weight:bold` | `font-weight: bold` | Font weight |
 | `radius:md` | `border-radius: 10px` | sm/md/lg or direct |
@@ -275,7 +294,7 @@ stacked and drawn as a shape. The content of a frame stays plain Markdown.
 ```
 
 Page hints: `size` (`a3`, `a4`, `a5`, `a6`, `letter`, `legal`, `tabloid`, `16:9`, `4:3`, `21:9`, `1:1`, `9:16`, `banner`,
-or `WxH` with a unit such as `210x297mm`, `1280x720`), `landscape`, `margin`, `bg` (a colour or `gradient(a b angle)`).
+or `WxH` with a unit such as `210x297mm`, `1280x720`), `landscape`, `margin`, `bg` (a color or `gradient(a b angle)`).
 
 Frame hints: `x`, `y`, `w`, `h` (units `px`, `mm`, `cm`, `in`, `pt`, or `%` of the page; a bare number is pixels),
 `rotate` (degrees), `z` (stacking order), `layer`, `group`, `hidden`, `locked`; `shape` (`rect`, `rounded`, `ellipse`,
@@ -284,12 +303,12 @@ Frame hints: `x`, `y`, `w`, `h` (units `px`, `mm`, `cm`, `in`, `pt`, or `%` of t
 inner radius over the outer one, 0.1 to 0.95, 0.45 by default; an `arrow-right` takes `head`, the share of its length
 taken by the head, 0.1 to 0.9; an `arrow` with `both` has a head at each end; a `line` or an `arrow` may carry `from`
 and `to`, the frames it joins, kept for an editor that moves it with them - the drawing follows its own box),
-`fill` (colour, `gradient(a b angle)`, `none`), `stroke`, `stroke-width`,
+`fill` (color, `gradient(a b angle)`, `none`), `stroke`, `stroke-width`,
 `dash` (`dashed`, `dotted`), `radius`, `opacity`, `shadow` (`sm`, `md`, `lg`); text: `size`, `weight`, `color`, `font`,
 `align`, `valign` (`top`, `middle`, `bottom`), `pad`, `leading`; image: `fit` (`cover`, `contain`).
 
 The page keeps its proportions at any width (`container-type: inline-size`; text sizes in `cqw`). Every value is
-checked before reaching a style: colours, lengths, numbers and font names; nothing passes through as is.
+checked before reaching a style: colors, lengths, numbers and font names; nothing passes through as is.
 
 API: `parsePages(text)`, `writePage(page)`, `resolvePage(page)`, `renderPage(page, { renderMarkdown })`,
 `generatePageCSS()`, `readHints`, `writeHints`, `setHint`, `shapePath`, `toPx`, `fromPx`, `pageSize`.
@@ -303,6 +322,9 @@ API: `parsePages(text)`, `writePage(page)`, `resolvePage(page)`, `renderPage(pag
 
 !audio(https://example.com/song.mp3){width:half}
 ```
+
+A media alone in its paragraph is a `<figure>`; among other text (in a sentence, two images on a line) it is a
+`<span>` with the same classes plus `mdl-media--inline`, since a figure cannot sit inside a paragraph.
 
 ### Inline styled text
 
@@ -327,7 +349,7 @@ A GFM table stays a GFM table. Two additions, which any other Markdown reader sh
   cell that must show a lone chevron. A merge that does not form a rectangle is ignored (the marks stay text).
 - `{bg:…, color:…, align:left|center|right, valign:top|middle|bottom, width:30%}` at the end of a cell styles it;
   `height:48px` on a row's first cell sets the row's height, `width:180px` on a header cell the column's width.
-  Colours must be `#hex`, a name or `rgb()`/`rgba()` of numbers; anything else leaves the hint as text.
+  Colors must be `#hex`, a name or `rgb()`/`rgba()` of numbers; anything else leaves the hint as text.
 
 `processTables(container)` applies both to tables already rendered by marked, markdown-it or remark (in a browser);
 `cellHint`, `markOf`, `spansOf`, `marksOf` and `hintOf` are the pure functions behind it, for an editor that reads and

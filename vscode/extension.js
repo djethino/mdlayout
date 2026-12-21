@@ -1,5 +1,5 @@
 // mdlayout dans VS Code : un lecteur des documents écrits avec mdlayout et Markdownazol, dans l'aperçu Markdown intégré.
-// - La syntaxe de mise en page (le greffon du paquet `@asymptomatik/mdlayout`, copié ici à la construction,
+// - La syntaxe de mise en page (le plugin du paquet `@asymptomatik/mdlayout`, copié ici à la construction,
 //   `scripts/build.mjs`) et les conventions de Markdownazol (`src/conventions.js` : encadrés, notes, cases, `[[toc]]`,
 //   figures et équations numérotées, thème de document), colorées dans l'éditeur par `syntaxes/`.
 // - L'aperçu d'un fichier Mermaid seul (`.mmd`, `.mermaid`) : un document Markdown virtuel qui l'enveloppe dans un bloc

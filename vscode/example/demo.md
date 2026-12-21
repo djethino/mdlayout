@@ -39,7 +39,7 @@ Une page composée comme une diapositive
 | Mardi | Fermé | Ouvert |
 | Mercredi | ^ | Fermé |
 
-## Encadrés et tâches
+## Encadrés et tâches {#encadres}
 
 > [!NOTE]
 > Le phare se visite sur rendez-vous.
@@ -47,8 +47,37 @@ Une page composée comme une diapositive
 > [!WARNING]
 > L’escalier compte 230 marches.
 
+> [!tip] Avant de monter
+> Prévoir une ==lampe frontale== et de bonnes chaussures.
+
+> [!faq]- Peut-on monter seul ?
+> Non : un gardien accompagne chaque groupe.
+
+> [!tldr]+
+> Visite guidée, 230 marches, une heure.
+
+> [!bug] Lampe de secours
+> > [!quote]
+> > « Elle clignote les soirs de brume. » (le gardien)
+
 - [x] Vérifier la lampe
 - [ ] Repeindre la porte
+
+## Vocabulaire
+
+Lanterne
+: La salle vitrée au sommet, où tourne l’optique.
+
+Feu à éclats
+: Un feu dont la lumière s’allume et s’éteint à un rythme fixe.
+: Chaque phare a le sien, pour qu’on le reconnaisse.
+
+## Liens
+
+Les diapositives de la visite : [[slides|la présentation]], et la [[slides#Le phare la nuit|nuit au phare]]. Retour aux
+[encadrés](#encadres). La carte dans la phrase ![carte](carte.svg){width:60px} reste dans la ligne, et en grand :
+
+![[carte.svg|200]]
 
 ## Équation
 
@@ -72,8 +101,12 @@ flowchart LR
   D --> E((Fin))
 ```
 
-Fin du manuel.
+Fin du manuel, avec une deuxième note[^gardien] et un rappel de la première[^histoire].
 
 [^histoire]: Construit après le naufrage de 1899.
+
+[^gardien]: Le dernier gardien est parti en 1994.
+
+    Depuis, le feu est télécommandé depuis la côte.
 
 

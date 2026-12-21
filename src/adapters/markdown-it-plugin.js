@@ -116,7 +116,9 @@ export function markdownItMdLayout(md, options = {}) {
       if (!match) continue;
       const media = parseMedia(match[0]);
       if (!media) continue;
-      if (!silent) state.push('mdlayout_media', '', 0).meta = { media };
+      // Alone in its paragraph (or its cell, its item): a figure; among other text, a span (no figure inside a <p>).
+      const inline = (state.src.slice(0, state.pos) + state.src.slice(state.pos + match[0].length)).trim() !== '';
+      if (!silent) state.push('mdlayout_media', '', 0).meta = { media, inline };
       state.pos += match[0].length;
       return true;
     }
@@ -130,7 +132,8 @@ export function markdownItMdLayout(md, options = {}) {
     if (!match) return false;
     const { nodes } = parseInlineStyled(match[0]);
     if (!nodes.length) return false;
-    if (!silent) state.push('mdlayout_styled', 'span', 0).meta = { node: nodes[0] };
+    // `content`: its text, for what reads a heading's words (an anchor, a table of contents).
+    if (!silent) Object.assign(state.push('mdlayout_styled', 'span', 0), { content: nodes[0].text, meta: { node: nodes[0] } });
     state.pos += match[0].length;
     return true;
   }
@@ -161,6 +164,9 @@ export function markdownItMdLayout(md, options = {}) {
   // does not form rectangles is read without merges, as everywhere else.
   function tableRule(state) {
     const tokens = state.tokens;
+    // The covered cells of every table, removed once at the end: removing them table by table made the rule read the
+    // whole list again after each merged table (quadratic: 2,000 merged tables took 4.9 s, 39 ms read once).
+    const drop = new Set();
     for (let start = 0; start < tokens.length; start++) {
       if (tokens[start].type !== 'table_open') continue;
       let end = start;
@@ -183,7 +189,7 @@ export function markdownItMdLayout(md, options = {}) {
         const open = tokens[cell.open];
         if (s.bg) addStyle(open, `background:${s.bg}`);
         if (s.color) addStyle(open, `color:${s.color}`);
-        // A background with no text colour: the ink that reads on it (a pale cell under a dark theme), as processTables.
+        // A background with no text color: the ink that reads on it (a pale cell under a dark theme), as processTables.
         else if (s.bg && inkOn(s.bg)) addStyle(open, `color:${inkOn(s.bg)}`);
         if (s.align) addStyle(open, `text-align:${s.align}`);
         if (s.valign) addStyle(open, `vertical-align:${s.valign}`);
@@ -193,7 +199,6 @@ export function markdownItMdLayout(md, options = {}) {
       const spans = spansOf(rows.map((cells) => cells.map((cell) => markOf(tokens[cell.inline].content))));
       if (!spans || spans.length === rows.flat().length) continue;
       const starts = new Map(spans.map((span) => [`${span.row}:${span.column}`, span]));
-      const drop = new Set();
       rows.forEach((cells, r) =>
         cells.forEach((cell, c) => {
           const span = starts.get(`${r}:${c}`);
@@ -206,9 +211,9 @@ export function markdownItMdLayout(md, options = {}) {
           if (span.rowspan > 1) tokens[cell.open].attrSet('rowspan', String(span.rowspan));
         }),
       );
-      state.tokens = tokens.filter((_, k) => !drop.has(k));
-      return tableRule(state); // The indexes moved: the next tables are read again on the new list.
+      start = end;
     }
+    if (drop.size) state.tokens = tokens.filter((_, k) => !drop.has(k));
   }
 
   md.block.ruler.before('fence', 'mdlayout_page', pageRule, { alt: ['paragraph', 'reference', 'blockquote', 'list'] });
@@ -228,7 +233,7 @@ export function markdownItMdLayout(md, options = {}) {
     const escape = md.utils.escapeHtml;
     return `<div class="mdl-error" role="note"><p class="mdl-error__why">${escape(message.replace(/^\[mdlayout:[^\]]*\]\s*/, ''))}</p><pre class="mdl-error__source">${escape(raw)}</pre></div>\n`;
   };
-  md.renderer.rules.mdlayout_media = (tokens, idx) => renderToHTML(tokens[idx].meta.media, { includeLabels, embeds });
+  md.renderer.rules.mdlayout_media = (tokens, idx) => renderToHTML(tokens[idx].meta.media, { includeLabels, embeds, inline: tokens[idx].meta.inline });
   md.renderer.rules.mdlayout_styled = (tokens, idx, _options, env) => renderToHTML(tokens[idx].meta.node, { renderMarkdown: (text) => md.renderInline(text, env) });
 }
 
